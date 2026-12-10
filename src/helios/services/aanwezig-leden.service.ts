@@ -1,13 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import {APIService, HeliosDatasetResponse} from './api.service';
+import { APIService, HeliosDatasetResponse } from './api.service';
 
+// Aanmelding zoals AanwezigLeden/GetObjects die teruggeeft (GetObjectsOperAanwezigLedenResponse), alleen de velden
+// die helios_ddwv gebruikt. Van het lid geeft Helios.js NAAM, EMAIL en LIDTYPE_ID mee, geen VOORNAAM
 export interface AanwezigLidRecord {
-  VOORNAAM?: string;
+  ID?: number;
+  GUID?: string;
+  DATUM?: string;
+  LID_ID?: number;
+  VELD_ID?: number | null;
   NAAM?: string;
-  EMAIL?: string;
-  VELD_ID?: number;
+  EMAIL?: string | null;
   LIDTYPE_ID?: number;
-  LIDTYPE?: number | string;
 }
 
 @Injectable()

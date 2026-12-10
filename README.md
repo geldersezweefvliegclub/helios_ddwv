@@ -4,19 +4,36 @@ NestJS background worker that mirrors the structure of the reference `helios2ema
 
 ## What it does
 
-Every run it:
+Every run (daily at 21:00, `CRON_DDWV_BESLISSING`) it works for tomorrow:
 
-1. Logs into Helios.
-2. Reads tomorrow's roster (`Rooster/GetObject`).
-3. Stops immediately when tomorrow is not a DDWV day.
-4. Reads all registrations for tomorrow (`AanwezigLeden/GetObjects`).
-5. Calls `DDWV/ToetsingDDWV` with the roster body hash.
-6. Emails all registered pilots with the correct decision:
-   - `club`
-   - `lieren`
-   - `slepen`
-   - `annuleren`
-7. Emails crew for tomorrow's services, except on `club` days.
+1. Logs into Helios.js (or reuses the session).
+2. Reads tomorrow's roster: `Rooster/GetObjects?DATUM=<tomorrow>` (Helios.js only accepts `Rooster/GetObject?GUID=`).
+3. Stops immediately when tomorrow is not a DDWV day (`DDWV` false). No roster at all: error mail, stop.
+4. Reads all registrations for tomorrow on Terlet (`AanwezigLeden/GetObjects?BEGIN_DATUM=&EIND_DATUM=&VLIEGVELD=901`).
+5. Takes the decision itself (`bepaalTypeBedrijf` in `src/ddwv_beslissing/ddwv-beslissing-workflow.service.ts`) from
+   the number of registrations and the roster's `CLUB_BEDRIJF`, `MIN_SLEEPSTART` and `MIN_LIERSTART`:
+   `club`, `lieren`, `slepen` or `annuleren`. Helios.js has no decision endpoint (there is no `DDWV/ToetsingDDWV`).
+6. Records the decision in Helios.js, addressing records by their `GUID`:
+   - `annuleren`: `PUT Rooster/SaveObject {GUID, DDWV: false}`, and `PUT Daginfo/SaveObject {GUID, DDWV: false}` if
+     tomorrow already has a daginfo
+   - otherwise the daginfo of tomorrow (`Daginfo/GetObjects?DATUM=`) is updated (`PUT Daginfo/SaveObject {GUID, ...}`)
+     or created (`POST Daginfo/SaveObject {DATUM, ...}`)
+7. Emails all registered pilots with the decision (on a `club` day only `LIDTYPE_ID` 625, DDWV vlieger).
+8. Emails the crew of tomorrow's services (`Diensten/GetObjects?DATUM=`), one mail per person, except on `club` days.
+   E-mail address and first name come from `Leden/GetObjects` (a service only has `LID_ID`).
+
+A mail that cannot be sent is logged and skipped; at the end one error mail to `DDWV_ERROR_EMAIL` lists the failed
+recipients.
+
+## Helios.js account
+
+The account (`HELIOS_USERNAME`) has the member type (lidtype) **Systeem account** and no additional role: Helios.js
+does not restrict a systeem account in its data checks (like the beheerder), so it may update the rooster and gets all
+member types from `Leden/GetObjects`. Which endpoints it may call is set in the Helios.js permission table
+(ref_permissie) for lidtype Systeem account (a systeem account does not get the implicit role Iedereen); all endpoints
+below are added for lidtype Systeem account by the Helios.js migration `20261210120000_systeem_account`. Endpoints used:
+`Rooster.GetObjects`, `Rooster.UpdateObject`, `AanwezigLeden.GetObjects`, `Daginfo.GetObjects`, `Daginfo.AddObject`,
+`Daginfo.UpdateObject`, `Diensten.GetObjects`, `Leden.GetObjects`.
 
 ## Project structure
 
@@ -37,17 +54,18 @@ All configuration comes from environment variables, read from `.env` (copy `.env
 Required environment variables:
 
 - `HELIOS_URL` url of the Helios.js api
-- `HELIOS_USERNAME`, `HELIOS_PASSWORD` account of this integration in Helios.js (role Systeem koppeling)
-- `GOOGLE_CREDENTIALS_PATH` path to the Google service account JSON key
+- `HELIOS_USERNAME`, `HELIOS_PASSWORD` account of this integration in Helios.js (lidtype Systeem account)
+- `GOOGLE_CREDENTIALS_PATH` path to the Google service account JSON key; a missing or invalid key stops the
+  application at startup (unless `VERZENDEN_EMAIL=false`)
 - `GOOGLE_ADMIN_EMAIL` account on whose behalf the e-mail is sent
 
 Optional environment variables:
 
-- `TEMPLATE_PATH` folder with the HTML templates (default: `.`; use `./templates`)
+- `TEMPLATE_PATH` folder with the HTML templates and `gezc-logo.png` (default: `./templates`)
 - `VERZENDEN_EMAIL` (`false` disables sending and logs instead)
 - `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)
-- `DDWV_ERROR_EMAIL` recipient for API error mails (no value: no error mails)
+- `DDWV_ERROR_EMAIL` recipient for error mails: failed Helios.js calls, mails that could not be sent, no roster (no value: no error mails)
 - `LOGGER_LEVEL` (default: `info`), `LOGGER_SERVER_URL` and `LOGGER_API_KEY` (Seq), `INSTANCE` (default: `Local`)
 
 ## Inloggen bij Helios.js
@@ -78,8 +96,13 @@ npm start
 npm test
 ```
 
-Tests the Helios.js login (login, reuse of the session, 401 → refresh → retry, re-login, token refresh) against a fake
-Helios.js api (`test/login-sessie.test.ts`).
+Tests against a fake Helios.js api:
+
+- `test/login-sessie.test.ts`: login, reuse of the session, 401 → refresh → retry, re-login, token refresh
+- `test/workflow.test.ts`: the DDWV workflow (roster via `GetObjects`, `GUID` when saving, no error mail when tomorrow has
+  no daginfo yet, club day selection on `LIDTYPE_ID`, one crew mail per person, continue after a failed mail, HTML
+  escaping). The fake api rejects unknown query parameters and body fields, and `ID`/`DATUM` instead of `GUID`, like
+  Helios.js does (whitelist + forbidNonWhitelisted).
 
 ## Docker
 
@@ -88,7 +111,8 @@ docker build -t helios_ddwv .
 ```
 
 `.env`, `helios.account.json` and the Google keys are not copied into the image (`.dockerignore`); pass them when
-starting the container, for example with `--env-file .env`, a mounted Google key and `TEMPLATE_PATH=./templates`.
+starting the container, for example with `--env-file .env` and a mounted Google key. The templates are in the image
+(`/usr/src/app/templates`, the working directory is `/usr/src/app`), so the default `TEMPLATE_PATH` works.
 
 ## GitHub Actions
 

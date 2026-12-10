@@ -19,9 +19,6 @@ import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
         VERZENDEN_EMAIL: Joi.string().optional(),
         CRON_DDWV_BESLISSING: Joi.string().optional(),
         CRON_TIMEZONE: Joi.string().optional(),
-        DDWV_ALWAYS_TO: Joi.string().allow('').optional(),
-        DDWV_CREW_ALWAYS_TO: Joi.string().allow('').optional(),
-        DDWV_CLUB_LIDTYPE_ID: Joi.number().optional(),
         DDWV_ERROR_EMAIL: Joi.string().email().optional()
       })
     }),

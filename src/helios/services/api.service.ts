@@ -212,15 +212,21 @@ export class APIService {
     throw new HttpException(errorMessage, response.status || HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
+  // Een foutmail die zelf niet verstuurd kan worden (bv. Gmail onbereikbaar) wordt alleen gelogd, zodat de
+  // oorspronkelijke fout (de HttpException) niet verloren gaat
   private async sendErrorMail(subject: string, message: string): Promise<void> {
     const to = process.env.DDWV_ERROR_EMAIL;
     if (!to) {
       return;
     }
-    await this.googleService.sendHtmlEmail({
-      to,
-      subject,
-      html: buildErrorMail(subject, message)
-    });
+    try {
+      await this.googleService.sendHtmlEmail({
+        to,
+        subject,
+        html: buildErrorMail(subject, message)
+      });
+    } catch (error: any) {
+      this.logger.error(`Foutmail naar ${to} niet verstuurd: ${error?.message ?? error}`);
+    }
   }
 }

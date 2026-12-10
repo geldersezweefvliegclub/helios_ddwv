@@ -1,5 +1,6 @@
-import { renderTemplate, loadTemplate, escapeHtml } from './html.util';
+import { renderTemplate, loadTemplate, nl2br } from './html.util';
 
+// Foutmail aan DDWV_ERROR_EMAIL. De titel wordt door renderTemplate ge-escaped, de inhoud hier (met regeleinden als <br />)
 export function buildErrorMail(titel: string, inhoud: string): string {
-  return renderTemplate(loadTemplate('error-email.html'), { TITEL: escapeHtml(titel), INHOUD: escapeHtml(inhoud) });
+  return renderTemplate(loadTemplate('error-email.html'), { TITEL: titel, INHOUD: nl2br(inhoud) }, ['INHOUD']);
 }

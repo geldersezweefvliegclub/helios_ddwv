@@ -133,7 +133,7 @@ test('401 → refresh → request opnieuw versturen, zonder foutmail', async () 
 test('401 bij PUT → refresh → opnieuw versturen', async () => {
   await login.login();
   nep.geldigeTokens.clear();
-  await api.put('Rooster/SaveObject', { ID: 1, DDWV: true });
+  await api.put('Rooster/SaveObject', { GUID: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', DDWV: true });
   assert.equal(nep.refreshes, 1);
   assert.deepEqual(nep.verzoeken.slice(-3), ['PUT /api/Rooster/SaveObject', 'POST /api/Login/refresh', 'PUT /api/Rooster/SaveObject']);
   assert.equal(foutmails.length, 0);

@@ -15,6 +15,11 @@ export class DdwvBeslissingScheduler {
   })
   async handleCron(): Promise<void> {
     this.logger.log('Aanroepen DDWV beslissing cron');
-    await this.workflow.run();
+    try {
+      await this.workflow.run();
+    } catch (error: any) {
+      // een mislukte aanroep van Helios.js is al gelogd en gemaild door de APIService
+      this.logger.error(`DDWV beslissing workflow gestopt: ${error?.message ?? error}`, error?.stack);
+    }
   }
 }

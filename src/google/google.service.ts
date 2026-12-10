@@ -8,11 +8,34 @@ export class GoogleService {
   private readonly logger = new Logger(GoogleService.name);
   private readonly credentials: any;
 
+  // De sleutel van het Google service account wordt bij het opstarten gelezen. Ontbreekt het bestand of is het geen
+  // geldige sleutel, dan start helios_ddwv niet (in plaats van pas om 21:00 bij iedere mail te falen). Alleen met
+  // VERZENDEN_EMAIL=false (niets versturen, ontwikkeling) is een ontbrekende sleutel een waarschuwing.
   constructor() {
     const path = process.env.GOOGLE_CREDENTIALS_PATH;
-    this.credentials = path && fs.existsSync(path)
-      ? JSON.parse(fs.readFileSync(path, { encoding: 'utf8' }))
-      : undefined;
+    try {
+      if (!path) {
+        throw new Error('GOOGLE_CREDENTIALS_PATH niet gezet');
+      }
+      if (!fs.existsSync(path)) {
+        throw new Error(`Google sleutelbestand ${path} (GOOGLE_CREDENTIALS_PATH) niet gevonden, werkmap ${process.cwd()}`);
+      }
+      let credentials: any;
+      try {
+        credentials = JSON.parse(fs.readFileSync(path, { encoding: 'utf8' }));
+      } catch (error: any) {
+        throw new Error(`Google sleutelbestand ${path} (GOOGLE_CREDENTIALS_PATH) is geen geldige JSON: ${error?.message ?? error}`);
+      }
+      if (!credentials?.client_email || !credentials?.private_key) {
+        throw new Error(`Google sleutelbestand ${path} (GOOGLE_CREDENTIALS_PATH) bevat geen client_email en private_key`);
+      }
+      this.credentials = credentials;
+    } catch (error: any) {
+      if (process.env.VERZENDEN_EMAIL !== 'false') {
+        throw error;
+      }
+      this.logger.warn(`${error?.message ?? error}; VERZENDEN_EMAIL=false, er wordt geen e-mail verstuurd`);
+    }
   }
 
   private async getGmailApi(): Promise<gmail_v1.Gmail> {

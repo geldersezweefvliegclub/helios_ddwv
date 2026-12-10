@@ -2,11 +2,12 @@ import {Injectable, Logger} from '@nestjs/common';
 import {GoogleService} from '../google/google.service';
 import {AanwezigLedenService, AanwezigLidRecord} from '../helios/services/aanwezig-leden.service';
 import {DaginfoService} from '../helios/services/daginfo.service';
-import {DienstenService} from '../helios/services/diensten.service';
+import {DienstenService, DienstRecord} from '../helios/services/diensten.service';
 import {LedenService} from '../helios/services/leden.service';
 import {LoginService} from '../helios/services/login.service';
 import {RoosterRecord, RoosterService} from '../helios/services/rooster.service';
 import {toDutchDisplay, tomorrow, toYmd} from '../common/date.util';
+import {buildErrorMail} from '../common/error-mail.builder';
 import {DdwvMailBuilder} from './ddwv-mail.builder';
 import {UitkomstBeslissing} from './uitkomst-beslissing';
 import {HeliosDienstenTypes, HeliosLidTypes} from "../helios/helios.types";
@@ -39,6 +40,13 @@ export class DdwvBeslissingWorkflowService {
     await this.loginService.login();
 
     const rooster = await this.roosterService.getRooster(datum);
+    if (!rooster) {
+      // Helios.js maakt het rooster twee jaar vooruit aan, een ontbrekende roosterdag is dus niet normaal
+      const melding = `Geen rooster gevonden voor ${datum} (Rooster/GetObjects?DATUM=${datum}); er is niets beslist en niemand gemaild.`;
+      this.logger.error(melding);
+      await this.stuurFoutmail('helios_ddwv: geen rooster', melding);
+      return;
+    }
 
     if (rooster.DDWV === false) {
       this.logger.log(`Geen DDWV dag voor ${datum}; workflow stopt.`);
@@ -55,8 +63,19 @@ export class DdwvBeslissingWorkflowService {
 
     await this.verwerkBeslissing(datum, rooster, beslissing);
 
-    await this.emailVliegers(beslissing, aanmeldingen.dataset ?? [], datumString);
-    await this.emailCrew(beslissing, datum, datumString);
+    // een mail die niet verstuurd kan worden stopt de workflow niet: de volgende ontvangers krijgen hun mail wel, en
+    // aan het eind gaat er één foutmail met alle mislukte ontvangers
+    const mislukt: string[] = [];
+    await this.emailVliegers(beslissing, aanmeldingen.dataset ?? [], datumString, mislukt);
+    await this.emailCrew(beslissing, datum, datumString, mislukt);
+
+    if (mislukt.length > 0) {
+      await this.stuurFoutmail(
+        'helios_ddwv: e-mail niet verstuurd',
+        `DDWV dag ${datumString}, uitkomst ${UitkomstBeslissing[beslissing]}. ` +
+        `Deze ${mislukt.length} e-mail(s) zijn niet verstuurd:\n${mislukt.map((m) => `- ${m}`).join('\n')}`
+      );
+    }
   }
 
   /*
@@ -77,13 +96,17 @@ export class DdwvBeslissingWorkflowService {
     return typeBedrijf;
   }
 
+  // Helios.js wijst het rooster en de daginfo aan met de GUID (PUT .../SaveObject met GUID in de body)
   private async verwerkBeslissing(datum: string, rooster: RoosterRecord, typeBedrijf: UitkomstBeslissing): Promise<void> {
     if (typeBedrijf === UitkomstBeslissing.ANNULEREN) {
-      await this.roosterService.updateRooster({ ID: rooster.ID, DDWV: false });
+      if (!rooster.GUID) {
+        throw new Error(`Rooster van ${datum} heeft geen GUID, DDWV kan niet uitgezet worden`);
+      }
+      await this.roosterService.updateRooster({ GUID: rooster.GUID, DDWV: false });
 
       const daginfo = await this.daginfoService.getDaginfo(datum);
-      if (daginfo) {
-        await this.daginfoService.updateDaginfo({ ID: daginfo.ID, DDWV: false });
+      if (daginfo?.GUID) {
+        await this.daginfoService.updateDaginfo({ GUID: daginfo.GUID, DDWV: false });
       }
     } else {
       await this.zetDaginfo(datum, typeBedrijf);
@@ -96,9 +119,9 @@ export class DdwvBeslissingWorkflowService {
 
     const daginfo = await this.daginfoService.getDaginfo(datum);
 
-    if (daginfo) {
+    if (daginfo?.GUID) {
       await this.daginfoService.updateDaginfo({
-        ID: daginfo.ID,
+        GUID: daginfo.GUID,
         STARTMETHODE_ID: startmethodeId,
         CLUB_BEDRIJF: clubBedrijf,
         VELD_ID: VELD_ID_TERLET,
@@ -118,7 +141,8 @@ export class DdwvBeslissingWorkflowService {
   private async emailVliegers(
     uitkomst: UitkomstBeslissing,
     aanmeldingen: AanwezigLidRecord[],
-    datumString: string
+    datumString: string,
+    mislukt: string[]
   ): Promise<void> {
     for (const lid of aanmeldingen) {
       const email = lid.EMAIL?.trim();
@@ -126,54 +150,94 @@ export class DdwvBeslissingWorkflowService {
         continue;
       }
 
-      // Bij een clubbedrijf hebben alleen DDWV'ers een email nodig
-      if (uitkomst === UitkomstBeslissing.CLUB && Number(lid.LIDTYPE as any) !== HeliosLidTypes.DDWV_VLIEGER) {
+      // Bij een clubbedrijf hebben alleen DDWV'ers een email nodig. AanwezigLeden/GetObjects geeft het lidtype als
+      // LIDTYPE_ID; DDWV vlieger is 625 (LidType.DDWV in Helios.js)
+      if (uitkomst === UitkomstBeslissing.CLUB && lid.LIDTYPE_ID !== HeliosLidTypes.DDWV_VLIEGER) {
         continue;
       }
 
-      const html = this.mailBuilder.buildVliegerMail(uitkomst, lid.VOORNAAM ?? lid.NAAM ?? 'lid', datumString);
-      await this.googleService.sendHtmlEmail({
-        to: email,
-        subject: `DDWV Vliegdag ${datumString}`,
-        html
-      });
-      this.logger.log(`Vlieger mail verstuurd naar ${email}`);
+      // AanwezigLeden/GetObjects geeft geen voornaam, alleen de naam van het lid
+      const html = this.mailBuilder.buildVliegerMail(uitkomst, lid.NAAM || 'lid', datumString);
+      if (await this.verstuur(email, `DDWV Vliegdag ${datumString}`, html, `vlieger ${lid.NAAM ?? ''}`, mislukt)) {
+        this.logger.log(`Vlieger mail verstuurd naar ${email}`);
+      }
     }
   }
 
-  private async emailCrew(uitkomst: UitkomstBeslissing, datum: string, datumString: string): Promise<void> {
+  private async emailCrew(uitkomst: UitkomstBeslissing, datum: string, datumString: string, mislukt: string[]): Promise<void> {
     if (uitkomst === UitkomstBeslissing.CLUB) {
       this.logger.log('Clubdag: geen crew mail nodig.');
       return;
     }
 
     const diensten = await this.dienstenService.getDiensten(datum);
-    if (diensten.length === 0) {
-      this.logger.log('Geen diensten aanwezig.');
-      return;
-    }
 
-    const bericht = this.getCrewBericht(uitkomst);
+    // één mail per persoon, ook als iemand meer diensten heeft
+    const dienstenPerLid = new Map<number, DienstRecord[]>();
     for (const dienst of diensten) {
       if (!dienst.LID_ID) {
         continue;
       }
+      dienstenPerLid.set(dienst.LID_ID, [...(dienstenPerLid.get(dienst.LID_ID) ?? []), dienst]);
+    }
+    if (dienstenPerLid.size === 0) {
+      this.logger.log('Geen diensten aanwezig.');
+      return;
+    }
 
-      const lid = await this.ledenService.getLidById(dienst.LID_ID);
-      const email = lid.EMAIL?.trim();
-      if (!email) {
+    // de dienst noemt het lid alleen met LID_ID: e-mail en voornaam uit de ledenlijst
+    const leden = await this.ledenService.getLedenPerId();
+
+    const bericht = this.getCrewBericht(uitkomst);
+    for (const [lidId, lidDiensten] of dienstenPerLid) {
+      const typeDienst = lidDiensten
+        .map((dienst) => (dienst.TYPE_DIENST_ID == HeliosDienstenTypes.OCHTEND_STARTLEIDER ? 'Veldleider' : dienst.TYPE_DIENST) || '')
+        .join(', ');
+
+      const lid = leden.get(lidId);
+      if (!lid) {
+        const naam = lidDiensten[0].NAAM ?? '';
+        this.logger.warn(`Crew ${naam} (lid ${lidId}, ${typeDienst}) niet gevonden in Leden/GetObjects, geen mail`);
+        mislukt.push(`crew ${naam} (lid ${lidId}, ${typeDienst}): lid niet gevonden in Leden/GetObjects`);
         continue;
       }
 
-      const html = this.mailBuilder.buildCrewMail(lid.VOORNAAM ?? lid.NAAM ?? '', datumString, bericht);
-      await this.googleService.sendHtmlEmail({
-        to: email,
-        subject: `Je dienst voor ${datumString}`,
-        html
-      });
+      const email = lid.EMAIL?.trim();
+      if (!email) {
+        this.logger.log(`Crew ${lid.NAAM ?? lidId} (${typeDienst}) heeft geen e-mailadres, geen mail`);
+        continue;
+      }
 
-      const typeDienst = (dienst.TYPE_DIENST_ID == HeliosDienstenTypes.OCHTEND_STARTLEIDER ? 'Veldleider' : dienst.TYPE_DIENST) || ''
-      this.logger.log(`Crew mail verstuurd naar ${email} (${typeDienst})`);
+      const html = this.mailBuilder.buildCrewMail(lid.VOORNAAM || lid.NAAM || '', datumString, bericht);
+      if (await this.verstuur(email, `Je dienst voor ${datumString}`, html, `crew ${lid.NAAM ?? ''} (${typeDienst})`, mislukt)) {
+        this.logger.log(`Crew mail verstuurd naar ${email} (${typeDienst})`);
+      }
+    }
+  }
+
+  // Verstuur een mail. Mislukt dat, dan wordt het gelogd en in `mislukt` gezet, en gaat de workflow door
+  private async verstuur(to: string, subject: string, html: string, omschrijving: string, mislukt: string[]): Promise<boolean> {
+    try {
+      await this.googleService.sendHtmlEmail({ to, subject, html });
+      return true;
+    } catch (error: any) {
+      const reden = error?.message ?? String(error);
+      this.logger.error(`Mail aan ${to} (${omschrijving}) niet verstuurd: ${reden}`);
+      mislukt.push(`${omschrijving.trim()} <${to}>: ${reden}`);
+      return false;
+    }
+  }
+
+  // Foutmail aan DDWV_ERROR_EMAIL (zonder waarde geen foutmail). Mislukt die ook, dan alleen loggen
+  private async stuurFoutmail(subject: string, inhoud: string): Promise<void> {
+    const to = process.env.DDWV_ERROR_EMAIL;
+    if (!to) {
+      return;
+    }
+    try {
+      await this.googleService.sendHtmlEmail({ to, subject, html: buildErrorMail(subject, inhoud) });
+    } catch (error: any) {
+      this.logger.error(`Foutmail naar ${to} niet verstuurd: ${error?.message ?? error}`);
     }
   }
 

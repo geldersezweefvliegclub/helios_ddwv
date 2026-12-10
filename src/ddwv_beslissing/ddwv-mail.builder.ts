@@ -25,10 +25,11 @@ export class DdwvMailBuilder {
   }
 
   buildCrewMail(voornaam: string, datumString: string, bericht: string): string {
+    // BERICHT is HTML die we zelf maken (getCrewBericht in de workflow), de naam en datum worden ge-escaped
     return renderTemplate(loadTemplate('ddwv-crew.html'), {
       VOORNAAM: voornaam,
       DATUM: datumString,
       BERICHT: bericht
-    });
+    }, ['BERICHT']);
   }
 }

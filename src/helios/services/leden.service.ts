@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { APIService } from './api.service';
+import { APIService, HeliosDatasetResponse } from './api.service';
 
+// Lid zoals Leden/GetObjects het teruggeeft (GetObjectsRefLedenResponse), alleen de velden die helios_ddwv gebruikt
 export interface LidRecord {
   ID?: number;
-  VOORNAAM?: string;
+  GUID?: string;
+  VOORNAAM?: string | null;
   NAAM?: string;
-  EMAIL?: string;
+  EMAIL?: string | null;
   LIDTYPE_ID?: number;
 }
 
@@ -13,9 +15,16 @@ export interface LidRecord {
 export class LedenService {
   constructor(private readonly apiService: APIService) {}
 
-  async getLidById(id: number): Promise<LidRecord> {
-    return this.apiService.get<LidRecord>('Leden/GetObject', {
-      ID: id
-    });
+  // Alle leden op ID. Een dienst noemt het lid met LID_ID, maar Leden/GetObject kent alleen ?GUID= (en Leden/GetObjects
+  // filtert niet op ID), daarom de ledenlijst ophalen en daarin zoeken: één aanroep per run, ook bij veel diensten
+  async getLedenPerId(): Promise<Map<number, LidRecord>> {
+    const response = await this.apiService.get<HeliosDatasetResponse<LidRecord>>('Leden/GetObjects', {});
+    const perId = new Map<number, LidRecord>();
+    for (const lid of response.dataset ?? []) {
+      if (typeof lid.ID === 'number') {
+        perId.set(lid.ID, lid);
+      }
+    }
+    return perId;
   }
 }
