@@ -198,7 +198,7 @@ export class APIService {
     } catch (error: any) {
       const errorMessage = `API call to ${method} ${url.toString()} failed with an exception: ${error.message}`;
       this.logger.error(errorMessage, error.stack);
-      await this.sendErrorMail('DDWV_beslissing API Exception', errorMessage);
+      await this.sendErrorMail('helios_ddwv API Exception', errorMessage);
       throw new HttpException(errorMessage, HttpStatus.INTERNAL_SERVER_ERROR);
     }
   }
@@ -208,7 +208,7 @@ export class APIService {
     const description = response.headers.get('X-Error-Message') || '';
     const errorMessage = `API call failed with status ${response.status} ${response.statusText} for ${url}. Description: ${description}`;
     this.logger.error(errorMessage);
-    await this.sendErrorMail('DDWV_beslissing API Error', errorMessage);
+    await this.sendErrorMail('helios_ddwv API Error', errorMessage);
     throw new HttpException(errorMessage, response.status || HttpStatus.INTERNAL_SERVER_ERROR);
   }
 

@@ -8,7 +8,7 @@ interface LoginResponse {
   Authentication: { AccessToken: string; ExpiresInMs: number };
 }
 
-// DDWV_beslissing blijft ingelogd bij Helios.js, net als de starttoren (Pegasus):
+// helios_ddwv blijft ingelogd bij Helios.js, net als de starttoren (Pegasus):
 //  - de eerste workflow logt in met inlognaam en wachtwoord (Basic authentication, Login/Login)
 //  - volgende workflows hergebruiken die sessie (login() logt niet opnieuw in als er al een sessie is)
 //  - iedere 10 minuten wordt het access token vernieuwd met het refresh token (Login/refresh, zie vernieuwSessie)

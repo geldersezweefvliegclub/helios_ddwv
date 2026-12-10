@@ -1,4 +1,4 @@
-# DDWV_beslissing
+# helios_ddwv
 
 NestJS background worker that mirrors the structure of the reference `helios2email` project and implements the logic from `ddwv.beslissing.php`.
 
@@ -52,7 +52,7 @@ Optional environment variables:
 
 ## Inloggen bij Helios.js
 
-DDWV_beslissing blijft ingelogd bij Helios.js, net als de starttoren (Pegasus). De eerste workflow logt in met
+helios_ddwv blijft ingelogd bij Helios.js, net als de starttoren (Pegasus). De eerste workflow logt in met
 `HELIOS_USERNAME` en `HELIOS_PASSWORD` (Login/Login); volgende workflows hergebruiken die sessie. Iedere 10 minuten
 wordt het access token vernieuwd met het refresh token (Login/refresh). Krijgt een aanroep toch een 401, dan wordt
 het token vernieuwd en de aanroep opnieuw verstuurd; alleen als vernieuwen niet lukt wordt opnieuw ingelogd. Een zo
@@ -84,7 +84,7 @@ Helios.js api (`test/login-sessie.test.ts`).
 ## Docker
 
 ```bash
-docker build -t ddwv_beslissing .
+docker build -t helios_ddwv .
 ```
 
 `.env`, `helios.account.json` and the Google keys are not copied into the image (`.dockerignore`); pass them when
@@ -97,4 +97,6 @@ Set these repository secrets:
 
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN`
-- `DOCKER_IMAGE` (example: `yourorg/ddwv_beslissing`)
+
+The image is pushed as `<DOCKERHUB_USERNAME>/helios_ddwv:latest` (linux/amd64 and linux/arm64). Until
+December 2026 the application and image were called `ddwv_beslissing`.

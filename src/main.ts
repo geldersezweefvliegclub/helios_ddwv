@@ -18,7 +18,7 @@ const createLogger = () => WinstonModule.createLogger({
      winston.format.json(),
   ),
   defaultMeta: {
-    Application: 'DDWV_beslissing',
+    Application: 'helios_ddwv',
     Instance: process.env.INSTANCE || 'Local',
     Environment: process.env.NODE_ENV || 'Local',
   },
@@ -51,7 +51,7 @@ async function bootstrap() {
   });
   const logger = new Logger('Application');
 
-  logger.log('DDWV_beslissing started as background worker');
+  logger.log('helios_ddwv started as background worker');
 
   const shutdown = async (signal: string) => {
     logger.log(`Received ${signal}, shutting down gracefully...`);
