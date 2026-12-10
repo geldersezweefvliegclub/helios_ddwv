@@ -31,37 +31,32 @@ This project intentionally follows the same structure style as the uploaded refe
 
 ## Configuration
 
-Create these files locally:
-
-- `helios.account.json`
-- Google credentials JSON file
-
-Example Helios file:
-
-```json
-{
-  "url": "https://your-helios-host/api/",
-  "username": "your-user",
-  "password": "your-password",
-  "token": "optional-extra-token"
-}
-```
+All configuration comes from environment variables, read from `.env` (copy `.env.example` to `.env` and fill it in).
+`helios.account.json` and `HELIOS_CREDENTIAL_FILE` are no longer used.
 
 Required environment variables:
 
-- `GOOGLE_CREDENTIALS_PATH`
-- `GOOGLE_ADMIN_EMAIL`
+- `HELIOS_URL` url of the Helios.js api
+- `HELIOS_USERNAME`, `HELIOS_PASSWORD` account of this integration in Helios.js (role Systeem koppeling)
+- `GOOGLE_CREDENTIALS_PATH` path to the Google service account JSON key
+- `GOOGLE_ADMIN_EMAIL` account on whose behalf the e-mail is sent
 
 Optional environment variables:
 
-- `HELIOS_CREDENTIAL_FILE` (default: `helios.account.json`)
+- `TEMPLATE_PATH` folder with the HTML templates (default: `.`; use `./templates`)
 - `VERZENDEN_EMAIL` (`false` disables sending and logs instead)
-- `CRON_DDWV_BESLISSING` (default: `0 18 * * *`)
+- `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)
-- `DDWV_ALWAYS_TO` comma-separated additional recipients
-- `DDWV_CREW_ALWAYS_TO` comma-separated additional crew recipients
-- `DDWV_CLUB_LIDTYPE_ID` (default: `625`)
-- `DDWV_ERROR_EMAIL` recipient for API error mails
+- `DDWV_ERROR_EMAIL` recipient for API error mails (no value: no error mails)
+- `LOGGER_LEVEL` (default: `info`), `LOGGER_SERVER_URL` and `LOGGER_API_KEY` (Seq), `INSTANCE` (default: `Local`)
+
+## Inloggen bij Helios.js
+
+DDWV_beslissing blijft ingelogd bij Helios.js, net als de starttoren (Pegasus). De eerste workflow logt in met
+`HELIOS_USERNAME` en `HELIOS_PASSWORD` (Login/Login); volgende workflows hergebruiken die sessie. Iedere 10 minuten
+wordt het access token vernieuwd met het refresh token (Login/refresh). Krijgt een aanroep toch een 401, dan wordt
+het token vernieuwd en de aanroep opnieuw verstuurd; alleen als vernieuwen niet lukt wordt opnieuw ingelogd. Een zo
+opgeloste 401 geeft geen foutmail naar `DDWV_ERROR_EMAIL`, een mislukte login wel.
 
 ## Run locally
 
@@ -77,11 +72,23 @@ npm run build
 npm start
 ```
 
+## Test
+
+```bash
+npm test
+```
+
+Tests the Helios.js login (login, reuse of the session, 401 → refresh → retry, re-login, token refresh) against a fake
+Helios.js api (`test/login-sessie.test.ts`).
+
 ## Docker
 
 ```bash
 docker build -t ddwv_beslissing .
 ```
+
+`.env`, `helios.account.json` and the Google keys are not copied into the image (`.dockerignore`); pass them when
+starting the container, for example with `--env-file .env`, a mounted Google key and `TEMPLATE_PATH=./templates`.
 
 ## GitHub Actions
 

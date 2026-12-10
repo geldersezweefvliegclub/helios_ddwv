@@ -2,5 +2,20 @@ node_modules
 dist
 .git
 .github
+.idea
+.claude
+**/.DS_Store
 npm-debug.log
+*.log
+*.tsbuildinfo
 Dockerfile
+.dockerignore
+coverage
+test
+
+# geheimen en lokale configuratie: horen niet in het image, worden bij het starten meegegeven
+.env
+.env.*
+helios.account.json
+google-sa-*.json
+google-credentials.json

@@ -11,7 +11,9 @@ import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
     ConfigModule.forRoot({
       isGlobal: true,
       validationSchema: Joi.object({
-        HELIOS_CREDENTIAL_FILE: Joi.string().optional(),
+        HELIOS_URL: Joi.string().uri().required(),
+        HELIOS_USERNAME: Joi.string().required(),
+        HELIOS_PASSWORD: Joi.string().required(),
         GOOGLE_CREDENTIALS_PATH: Joi.string().required(),
         GOOGLE_ADMIN_EMAIL: Joi.string().email().required(),
         VERZENDEN_EMAIL: Joi.string().optional(),

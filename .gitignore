@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env
 .env.*
+!.env.example
 *.log
 coverage/
 .nyc_output/
@@ -10,3 +11,4 @@ google-credentials.json
 .DS_Store
 /google-sa-helios2email.json
 /.idea/
+*.tsbuildinfo
