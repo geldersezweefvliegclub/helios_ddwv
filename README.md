@@ -67,6 +67,16 @@ Optional environment variables:
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)
 - `DDWV_ERROR_EMAIL` recipient for error mails: failed Helios.js calls, mails that could not be sent, no roster (no value: no error mails)
 - `LOGGER_LEVEL` (default: `info`), `LOGGER_SERVER_URL` and `LOGGER_API_KEY` (Seq), `INSTANCE` (default: `Local`)
+- `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` MQTT broker, only for the heartbeat (no value: no heartbeat)
+- `HEALTH_PORT` port of `GET /Health` (default: `3000`, `0` disables it)
+
+## Heartbeat and health
+
+With `MQTT_BROKER_URL` helios_ddwv sends a heartbeat on `gezc/heartbeat/helios_ddwv/<INSTANCE>` (retained, with Last
+Will): after startup, every minute and after every ERROR in the log (`src/mqtt`, Helios handleiding 7.6). It does not
+subscribe to Helios.js messages. `GET /Health` on `HEALTH_PORT` returns the latest heartbeat message: HTTP 200 if
+`STATUS_GOED`, otherwise 503, also without MQTT (`health.server.ts`, handleiding 7.8). The Docker image uses it as
+`HEALTHCHECK`.
 
 ## Inloggen bij Helios.js
 

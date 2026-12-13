@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import * as Joi from 'joi';
 import { HeliosModule } from './helios/helios.module';
+import { MqttModule } from './mqtt/mqtt.module';
 import { GoogleModule } from './google/google.module';
 import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
 
@@ -19,10 +21,16 @@ import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
         VERZENDEN_EMAIL: Joi.string().optional(),
         CRON_DDWV_BESLISSING: Joi.string().optional(),
         CRON_TIMEZONE: Joi.string().optional(),
-        DDWV_ERROR_EMAIL: Joi.string().email().optional()
+        DDWV_ERROR_EMAIL: Joi.string().email().optional(),
+        MQTT_BROKER_URL: Joi.string().allow('').optional(),
+        MQTT_USERNAME: Joi.string().allow('').optional(),
+        MQTT_PASSWORD: Joi.string().allow('').optional(),
+        HEALTH_PORT: Joi.number().integer().min(0).allow('').optional()
       })
     }),
     ScheduleModule.forRoot(),
+    EventEmitterModule.forRoot(),
+    MqttModule,                  // heartbeat op MQTT en GET /Health
     HeliosModule,
     GoogleModule,
     DdwvBeslissingModule

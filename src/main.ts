@@ -5,6 +5,8 @@ import { AppModule } from './app.module';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
 import {SeqTransport} from "@datalust/winston-seq";
+import { HeartbeatTransport } from './mqtt/heartbeat.transport';
+import { APPLICATIE } from './mqtt/heartbeat.bericht';
 
 
 /**
@@ -18,11 +20,12 @@ const createLogger = () => WinstonModule.createLogger({
      winston.format.json(),
   ),
   defaultMeta: {
-    Application: 'helios_ddwv',
+    Application: APPLICATIE,
     Instance: process.env.INSTANCE || 'Local',
     Environment: process.env.NODE_ENV || 'Local',
   },
   transports: [
+    new HeartbeatTransport(),          // iedere ERROR geeft een heartbeat (zie HeartbeatService)
     new winston.transports.Console({
       level: 'silly',
       format: winston.format.combine(
