@@ -12,6 +12,7 @@ export interface AanwezigLidRecord {
   NAAM?: string;
   EMAIL?: string | null;
   LIDTYPE_ID?: number;
+  VOORAANMELDING?: boolean;   // zelf vooraf aangemeld; false: aangemeld bij het invoeren van de starttijd
 }
 
 @Injectable()

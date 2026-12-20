@@ -8,6 +8,7 @@
     "start:dev": "ts-node-dev --respawn --transpile-only src/main.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
+    "transacties": "ts-node src/transacties.cli.ts",
     "test": "node --test -r ts-node/register test/*.test.ts"
   },
   "dependencies": {

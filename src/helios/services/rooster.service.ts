@@ -34,6 +34,15 @@ export class RoosterService {
     return response.dataset?.[0] ?? null;
   }
 
+  // De roosterdagen van een periode (begin en eind "yyyy-MM-dd", beide inclusief)
+  async getRoosters(beginDatum: string, eindDatum: string): Promise<RoosterRecord[]> {
+    const response = await this.apiService.get<HeliosDatasetResponse<RoosterRecord>>('Rooster/GetObjects', {
+      BEGIN_DATUM: beginDatum,
+      EIND_DATUM: eindDatum,
+    });
+    return response.dataset ?? [];
+  }
+
   async updateRooster(rooster: RoosterUpdate): Promise<RoosterRecord> {
     return this.apiService.put<RoosterRecord>('Rooster/SaveObject', rooster);
   }

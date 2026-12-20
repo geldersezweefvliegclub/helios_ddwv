@@ -7,6 +7,7 @@ import { HeliosModule } from './helios/helios.module';
 import { MqttModule } from './mqtt/mqtt.module';
 import { GoogleModule } from './google/google.module';
 import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
+import { TransactiesModule } from './transacties/transacties.module';
 
 @Module({
   imports: [
@@ -20,7 +21,12 @@ import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
         GOOGLE_ADMIN_EMAIL: Joi.string().email().required(),
         VERZENDEN_EMAIL: Joi.string().optional(),
         CRON_DDWV_BESLISSING: Joi.string().optional(),
+        CRON_TRANSACTIES: Joi.string().optional(),
         CRON_TIMEZONE: Joi.string().optional(),
+        DDWV_EMAIL: Joi.string().email().optional(),
+        BEZWAAR_URL: Joi.string().uri().required(),
+        GOOGLE_DOMAIN: Joi.string().optional(),
+        CRON_AFLEVERING: Joi.string().optional(),
         DDWV_ERROR_EMAIL: Joi.string().email().optional(),
         MQTT_BROKER_URL: Joi.string().allow('').optional(),
         MQTT_USERNAME: Joi.string().allow('').optional(),
@@ -33,7 +39,8 @@ import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
     MqttModule,                  // heartbeat op MQTT en GET /Health
     HeliosModule,
     GoogleModule,
-    DdwvBeslissingModule
+    DdwvBeslissingModule,
+    TransactiesModule
   ]
 })
 export class AppModule {}

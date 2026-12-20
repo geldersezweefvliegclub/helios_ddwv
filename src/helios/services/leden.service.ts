@@ -8,6 +8,8 @@ export interface LidRecord {
   VOORNAAM?: string | null;
   NAAM?: string;
   EMAIL?: string | null;
+  GMAIL?: string | null;          // gebruikersnaam van het Google Workspace account (deel vóór de @)
+  GMAIL_VOORKEUR?: boolean;       // true: mail naar het GMAIL adres, false: naar EMAIL (zie lid-email.ts)
   LIDTYPE_ID?: number;
 }
 

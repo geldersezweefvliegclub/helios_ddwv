@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf8" />
+</head>
+<body style="margin:0; padding:0; font-family:Arial, sans-serif; background-color:#f5f5f5;">
+
+<table style="width:100%; border-collapse:collapse; background-color:#ffffff; border-radius:6px; overflow:hidden;">
+    <tr>
+        <td style="background-color:#eeeeee; padding:20px;">
+            <table style="width:100%; border-collapse:collapse;">
+                <tr>
+                    <td style="vertical-align:middle; text-align:left;">
+                        <h1 style="margin:0; font-size:26px; font-weight:600;">
+                            DDWV
+                        </h1>
+                    </td>
+                    <td align="right" style="vertical-align:middle; text-align:right;">
+                        <img src="data:image/png;base64,{base64img}"
+                             alt="Logo"
+                             width="120"
+                             align="right"
+                             style="display:block; margin-left:auto; border:0;">
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding:20px; color:#333333; font-size:16px; line-height:1.5;">
+            <p>Beste {VOORNAAM},</p>
+            <p>
+                Je hebt je ingeschreven en/of gevlogen voor de DDWV vliegdag van {DATUM}. We hopen dat je een leuke dag hebt gehad. Voor de DDWV vliegdag worden de volgende kosten in rekening gebracht:
+            </p>
+            <table width="100%" style="width:100%; border: 1px solid #333; border-collapse: collapse;">
+                <thead>
+                <tr>
+                    <th {STYLE}>Omschrijving</th>
+                    <th {STYLE_RECHTS}>Aantal</th>
+                    <th {STYLE_RECHTS}>Bedrag</th>
+                </tr>
+                </thead>
+                <tbody>{TRANSACTIE_REGELS}</tbody>
+                <tfoot>
+                <tr>
+                    <th {STYLE} colspan="2">Totaal</th>
+                    <th {STYLE_RECHTS}>{TOTAAL}</th>
+                </tr>
+                </tfoot>
+            </table>
+            <p>
+                Deze kosten berekening is gebaseerd op de informatie die bij ons bekend is. Het kan zijn dat deze informatie onjuist of onvolledig is.
+                Mocht je van mening zijn dat de kosten niet juist zijn, dan onze welgemeende excuses. Je kunt via deze link bezwaar maken: <a href="{LINK_BEZWAAR}" style="color:#1a73e8; text-decoration:none;">klik hier</a>.
+                Doe dit binnen 3 dagen na ontvangst van deze mail. Mocht je binnen deze termijn geen bezwaar maken, dan wordt de berekening als correct beschouwd en ontvang je de factuur per mail.
+                Je kan geen bezwaar meer maken als de factuur verzonden is.
+            </p>
+        </td>
+    </tr>
+
+    <tr>
+        <td style="padding-left: 15px;">
+            <p>Met vriendelijke groet,</p>
+            <p>De DDWV coördinator</p>
+        </td>
+    </tr>
+
+    <!-- Footer -->
+    <tr>
+        <td style="background-color:#eeeeee; padding:15px; text-align:center;">
+            <p style="margin:0; font-size:14px; color:#555555;">
+                Bezoek onze website:
+                <a href="https://www.gezc.org"
+                   style="color:#1a73e8; text-decoration:none;">
+                    www.gezc.org
+                </a>
+            </p>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

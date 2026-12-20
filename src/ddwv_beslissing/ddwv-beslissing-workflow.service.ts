@@ -1,9 +1,11 @@
+import { ddwvAfzender, foutmailOntvanger } from '../common/email.config';
 import {Injectable, Logger} from '@nestjs/common';
 import {GoogleService} from '../google/google.service';
 import {AanwezigLedenService, AanwezigLidRecord} from '../helios/services/aanwezig-leden.service';
 import {DaginfoService} from '../helios/services/daginfo.service';
 import {DienstenService, DienstRecord} from '../helios/services/diensten.service';
-import {LedenService} from '../helios/services/leden.service';
+import {LedenService, LidRecord} from '../helios/services/leden.service';
+import {lidEmail, LidEmail} from '../helios/lid-email';
 import {LoginService} from '../helios/services/login.service';
 import {RoosterRecord, RoosterService} from '../helios/services/rooster.service';
 import {toDutchDisplay, tomorrow, toYmd} from '../common/date.util';
@@ -66,8 +68,10 @@ export class DdwvBeslissingWorkflowService {
     // een mail die niet verstuurd kan worden stopt de workflow niet: de volgende ontvangers krijgen hun mail wel, en
     // aan het eind gaat er één foutmail met alle mislukte ontvangers
     const mislukt: string[] = [];
-    await this.emailVliegers(beslissing, aanmeldingen.dataset ?? [], datumString, mislukt);
-    await this.emailCrew(beslissing, datum, datumString, mislukt);
+    // e-mailadres (voorkeur EMAIL of GMAIL) van vliegers en crew uit de ledenlijst, AanwezigLeden geeft alleen EMAIL
+    const leden = await this.ledenService.getLedenPerId();
+    await this.emailVliegers(beslissing, aanmeldingen.dataset ?? [], leden, datumString, mislukt);
+    await this.emailCrew(beslissing, datum, datumString, leden, mislukt);
 
     if (mislukt.length > 0) {
       await this.stuurFoutmail(
@@ -141,12 +145,15 @@ export class DdwvBeslissingWorkflowService {
   private async emailVliegers(
     uitkomst: UitkomstBeslissing,
     aanmeldingen: AanwezigLidRecord[],
+    leden: Map<number, LidRecord>,
     datumString: string,
     mislukt: string[]
   ): Promise<void> {
     for (const lid of aanmeldingen) {
-      const email = lid.EMAIL?.trim();
-      if (!email) {
+      // voorkeursadres (EMAIL of GMAIL) uit de ledenlijst, zie lid-email.ts; staat het lid daar niet in, dan EMAIL
+      // van de aanmelding
+      const ontvanger = lidEmail((lid.LID_ID !== undefined ? leden.get(lid.LID_ID) : undefined) ?? lid);
+      if (!ontvanger) {
         continue;
       }
 
@@ -158,13 +165,19 @@ export class DdwvBeslissingWorkflowService {
 
       // AanwezigLeden/GetObjects geeft geen voornaam, alleen de naam van het lid
       const html = this.mailBuilder.buildVliegerMail(uitkomst, lid.NAAM || 'lid', datumString);
-      if (await this.verstuur(email, `DDWV Vliegdag ${datumString}`, html, `vlieger ${lid.NAAM ?? ''}`, mislukt)) {
-        this.logger.log(`Vlieger mail verstuurd naar ${email}`);
+      if (await this.verstuur(ontvanger, `DDWV Vliegdag ${datumString}`, html, `vlieger ${lid.NAAM ?? ''}`, mislukt)) {
+        this.logger.log(`Vlieger mail verstuurd naar ${ontvanger.adres}`);
       }
     }
   }
 
-  private async emailCrew(uitkomst: UitkomstBeslissing, datum: string, datumString: string, mislukt: string[]): Promise<void> {
+  private async emailCrew(
+    uitkomst: UitkomstBeslissing,
+    datum: string,
+    datumString: string,
+    leden: Map<number, LidRecord>,
+    mislukt: string[]
+  ): Promise<void> {
     if (uitkomst === UitkomstBeslissing.CLUB) {
       this.logger.log('Clubdag: geen crew mail nodig.');
       return;
@@ -186,8 +199,6 @@ export class DdwvBeslissingWorkflowService {
     }
 
     // de dienst noemt het lid alleen met LID_ID: e-mail en voornaam uit de ledenlijst
-    const leden = await this.ledenService.getLedenPerId();
-
     const bericht = this.getCrewBericht(uitkomst);
     for (const [lidId, lidDiensten] of dienstenPerLid) {
       const typeDienst = lidDiensten
@@ -202,23 +213,26 @@ export class DdwvBeslissingWorkflowService {
         continue;
       }
 
-      const email = lid.EMAIL?.trim();
-      if (!email) {
-        this.logger.log(`Crew ${lid.NAAM ?? lidId} (${typeDienst}) heeft geen e-mailadres, geen mail`);
+      const ontvanger = lidEmail(lid);   // voorkeursadres (EMAIL of GMAIL), zie lid-email.ts
+      if (!ontvanger) {
+        this.logger.log(`Crew ${lid.NAAM ?? lidId} (${typeDienst}) heeft geen (geldig) e-mailadres, geen mail`);
         continue;
       }
 
       const html = this.mailBuilder.buildCrewMail(lid.VOORNAAM || lid.NAAM || '', datumString, bericht);
-      if (await this.verstuur(email, `Je dienst voor ${datumString}`, html, `crew ${lid.NAAM ?? ''} (${typeDienst})`, mislukt)) {
-        this.logger.log(`Crew mail verstuurd naar ${email} (${typeDienst})`);
+      if (await this.verstuur(ontvanger, `Je dienst voor ${datumString}`, html, `crew ${lid.NAAM ?? ''} (${typeDienst})`, mislukt)) {
+        this.logger.log(`Crew mail verstuurd naar ${ontvanger.adres} (${typeDienst})`);
       }
     }
   }
 
-  // Verstuur een mail. Mislukt dat, dan wordt het gelogd en in `mislukt` gezet, en gaat de workflow door
-  private async verstuur(to: string, subject: string, html: string, omschrijving: string, mislukt: string[]): Promise<boolean> {
+  // Verstuur een mail naar het voorkeursadres van een lid; weigert Gmail het adres of komt er een bounce, dan gaat de
+  // mail naar het andere adres (GoogleService, AfleveringService). Mislukt het versturen, dan wordt het gelogd en in
+  // `mislukt` gezet, en gaat de workflow door
+  private async verstuur(ontvanger: LidEmail, subject: string, html: string, omschrijving: string, mislukt: string[]): Promise<boolean> {
+    const to = ontvanger.adres;
     try {
-      await this.googleService.sendHtmlEmail({ to, subject, html });
+      await this.googleService.sendHtmlEmail({ from: ddwvAfzender(), to, leden: [ontvanger], subject, html });
       return true;
     } catch (error: any) {
       const reden = error?.message ?? String(error);
@@ -228,12 +242,9 @@ export class DdwvBeslissingWorkflowService {
     }
   }
 
-  // Foutmail aan DDWV_ERROR_EMAIL (zonder waarde geen foutmail). Mislukt die ook, dan alleen loggen
+  // Foutmail aan DDWV_ERROR_EMAIL (standaard ict@gezc.org). Mislukt die ook, dan alleen loggen
   private async stuurFoutmail(subject: string, inhoud: string): Promise<void> {
-    const to = process.env.DDWV_ERROR_EMAIL;
-    if (!to) {
-      return;
-    }
+    const to = foutmailOntvanger();
     try {
       await this.googleService.sendHtmlEmail({ to, subject, html: buildErrorMail(subject, inhoud) });
     } catch (error: any) {

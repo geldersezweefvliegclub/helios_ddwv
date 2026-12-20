@@ -1,8 +1,11 @@
 # helios_ddwv
 
 NestJS background worker that mirrors the structure of the reference `helios2email` project and implements the logic from `ddwv.beslissing.php`.
+It also creates the DDWV transactions of each flying day (the logic of `DDWV.MaakTransacties` in Helios PHP).
 
 ## What it does
+
+### DDWV beslissing (`src/ddwv_beslissing/`)
 
 Every run (daily at 21:00, `CRON_DDWV_BESLISSING`) it works for tomorrow:
 
@@ -23,7 +26,69 @@ Every run (daily at 21:00, `CRON_DDWV_BESLISSING`) it works for tomorrow:
    E-mail address and first name come from `Leden/GetObjects` (a service only has `LID_ID`).
 
 A mail that cannot be sent is logged and skipped; at the end one error mail to `DDWV_ERROR_EMAIL` lists the failed
-recipients.
+recipients. All mail to members is sent from the DDWV coordinator (`DDWV_EMAIL`, default `ddwv@gezc.org`).
+
+### E-mail address of a member
+
+The same as helios2email: `GMAIL_VOORKEUR` (from `Leden/GetObjects`) decides whether the mail goes to `EMAIL` or to
+the Google Workspace address (`GMAIL` + `@` + `GOOGLE_DOMAIN`, default `gezc.org`), see `src/helios/lid-email.ts`. If
+the preferred address is empty or invalid, the other address is used. This applies to pilots (looked up in the member
+list by `LID_ID`; not found: the `EMAIL` of the registration), crew and the transaction mail. If Gmail rejects the
+address when sending (400), or a bounce from mailer-daemon arrives later, the mail is sent again to the other address.
+Bounces are searched every 10 minutes (`CRON_AFLEVERING`, `src/google/aflevering.service.ts`) for the mails of the
+last 3 days (in memory, `verzonden.register.ts`: lost on a restart, and not for mails sent by `transacties.cli`). For
+this the service account needs the scope `gmail.readonly` besides `gmail.send` (domain-wide delegation); without it
+the check is switched off with a warning. Invalid addresses, rejected addresses and undelivered mail are logged as
+warnings.
+
+### DDWV transacties (`src/transacties/`)
+
+Every run (23:45 on weekdays, Monday to Friday, from 1 April to 30 September, `CRON_TRANSACTIES`) it works for today
+(`src/transacties/transacties-workflow.service.ts`):
+
+1. Logs into Helios.js (or reuses the session).
+2. Reads today's roster (`Rooster/GetObjects?DATUM=<today>`). Not a DDWV day: stop, no mail. No roster: error mail, stop.
+3. Reads today's transactions (`Transacties/GetObjects?VLIEGDAG=<today>`). If any of the types below already exists,
+   the day has been booked: error mail, nothing is booked twice. To book a day again, first mark its transactions as
+   deleted in Helios.
+4. Reads today's starts (`Startlijst/GetObjects?DATUM=`) and registrations on Terlet
+   (`AanwezigLeden/GetObjects?...&VLIEGVELD=901`), and decides who pays:
+   - a pilot with a start (with a start time) on Terlet
+   - a member who registered in advance (`VOORAANMELDING`) but did not fly
+   - a registered member who flew as passenger (`INZITTENDE_ID`) of a paying start does not pay, unless (without
+     club bedrijf) there are fewer paying pilots and registrations than the lower of `MIN_SLEEPSTART` and `MIN_LIERSTART`
+   - on a club day (`CLUB_BEDRIJF`) club pilots (lidtype 600-606, 608, 611) do not pay
+5. Reads the tariffs (`Types/GetObjects?GROEP=20`); a missing tariff or one without an amount: error mail, nothing booked.
+6. Books each transaction with `POST Transacties/SaveObject` (`DDWV: true`, `VLIEGDAG`, `EENHEDEN`, `BEDRAG` = units ×
+   tariff, the tariff's description):
+
+   | Who | Types |
+   |---|---|
+   | pilot | 2018 individueel lidmaatschap (not for club pilots and veterans), 2020 basistarief, 2021 eerste lierstart (≥ 1 winch launch), 2022 extra lierstarts (from the 3rd, `EENHEDEN` = number of extra launches), 2019 administratiekosten |
+   | registered, did not fly | 2020 basistarief, 2019 administratiekosten |
+7. Emails every member with transactions one mail (`templates/ddwv-transacties.html`): the transactions as rows
+   (description, units, amount) and the total. E-mail address and first name come from `Leden/GetObjects`. No
+   e-mail address: no mail. A member that is not found or a mail that cannot be sent does not stop the others; at the
+   end one error mail to `DDWV_ERROR_EMAIL` lists them. The mail links to `BEZWAAR_URL?LID_GUID=<guid of the
+   member>&DATUM=<yyyy-MM-dd>` to object to the costs; without `BEZWAAR_URL` the workflow stops before booking.
+
+Compared with Helios PHP there is no strippen settlement (`TEGOED` is no longer used) and no coulance korting
+(already switched off in PHP).
+
+### Transacties for another date, and comparing
+
+`src/transacties.cli.ts` runs the same workflow without the scheduler (no MQTT, no health server):
+
+```bash
+npm run transacties -- 2026-06-17                    # create the transactions of 2026-06-17
+npm run transacties -- 2026-04-01 2026-09-30         # every DDWV day of the period, days already booked are skipped
+npm run transacties -- --vergelijk 2026-01-01 2026-12-31 rapport.txt
+node dist/transacties.cli.js 2026-06-17               # in the container
+```
+
+`--vergelijk` books nothing: for every day that is a DDWV day or already has DDWV transactions it calculates the
+transactions with the current implementation and reports the differences per member and type with the
+transactions in Helios (not deleted).
 
 ## Helios.js account
 
@@ -33,7 +98,10 @@ member types from `Leden/GetObjects`. Which endpoints it may call is set in the 
 (ref_permissie) for lidtype Systeem account (a systeem account does not get the implicit role Iedereen); all endpoints
 below are added for lidtype Systeem account by the Helios.js migration `20261210120000_systeem_account`. Endpoints used:
 `Rooster.GetObjects`, `Rooster.UpdateObject`, `AanwezigLeden.GetObjects`, `Daginfo.GetObjects`, `Daginfo.AddObject`,
-`Daginfo.UpdateObject`, `Diensten.GetObjects`, `Leden.GetObjects`.
+`Daginfo.UpdateObject`, `Diensten.GetObjects`, `Leden.GetObjects`, and for the transactions also `Startlijst.GetObjects`
+and `Types.GetObjects` (already granted to lidtype Systeem account), `Transacties.GetObjects` and
+`Transacties.AddObject` (added for lidtype Systeem account by the Helios.js migration
+`20261217120000_systeem_account_transacties`).
 
 ## Project structure
 
@@ -45,6 +113,7 @@ This project intentionally follows the same structure style as the uploaded refe
 - `src/helios/`
 - `src/common/`
 - `src/ddwv_beslissing/`
+- `src/transacties/`
 
 ## Configuration
 
@@ -58,14 +127,21 @@ Required environment variables:
 - `GOOGLE_CREDENTIALS_PATH` path to the Google service account JSON key; a missing or invalid key stops the
   application at startup (unless `VERZENDEN_EMAIL=false`)
 - `GOOGLE_ADMIN_EMAIL` account on whose behalf the e-mail is sent
+- `BEZWAAR_URL` base url of the objection link in the transaction mail (`LID_GUID` and `DATUM` are added as query
+  parameters)
 
 Optional environment variables:
 
+- `GOOGLE_DOMAIN` domain of the Google Workspace address of a member (`GMAIL`), default `gezc.org`
+- `CRON_AFLEVERING` search for bounces (default: `*/10 * * * *`)
 - `TEMPLATE_PATH` folder with the HTML templates and `gezc-logo.png` (default: `./templates`)
 - `VERZENDEN_EMAIL` (`false` disables sending and logs instead)
 - `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
+- `CRON_TRANSACTIES` (default: `45 23 * 4-9 1-5`: 23:45, Monday to Friday, April to September)
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)
-- `DDWV_ERROR_EMAIL` recipient for error mails: failed Helios.js calls, mails that could not be sent, no roster (no value: no error mails)
+- `DDWV_EMAIL` sender of all mail to members (decision, crew, transactions): the DDWV coordinator (default:
+  `ddwv@gezc.org`); it must be a "send mail as" address of `GOOGLE_ADMIN_EMAIL`
+- `DDWV_ERROR_EMAIL` recipient for error mails: failed Helios.js calls, transactions of the day already booked, missing DDWV tariff, mails that could not be sent, no roster (default: `ict@gezc.org`)
 - `LOGGER_LEVEL` (default: `info`), `LOGGER_SERVER_URL` and `LOGGER_API_KEY` (Seq), `INSTANCE` (default: `Local`)
 - `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` MQTT broker, only for the heartbeat (no value: no heartbeat)
 - `HEALTH_PORT` port of `GET /Health` (default: `3000`, `0` disables it)
@@ -113,6 +189,9 @@ Tests against a fake Helios.js api:
   no daginfo yet, club day selection on `LIDTYPE_ID`, one crew mail per person, continue after a failed mail, HTML
   escaping). The fake api rejects unknown query parameters and body fields, and `ID`/`DATUM` instead of `GUID`, like
   Helios.js does (whitelist + forbidNonWhitelisted).
+- `test/transacties.test.ts`: the DDWV transacties workflow: who pays what (winch launches, club day, passengers and
+  the minimum, registrations without `VOORAANMELDING`), only on a DDWV day, no double booking, missing tariff. The fake
+  api checks the body of `Transacties/SaveObject` like `CreateOperTransactieDto` (`BEDRAG` a decimal string).
 
 ## Docker
 

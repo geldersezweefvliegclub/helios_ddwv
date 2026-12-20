@@ -66,7 +66,7 @@ interface Rooster { ID: number; GUID: string; DATUM: string; DDWV: boolean; CLUB
 interface Daginfo { ID: number; GUID: string; DATUM: string; STARTMETHODE_ID?: number | null; CLUB_BEDRIJF?: boolean; VELD_ID?: number | null; DDWV?: boolean; }
 interface Aanmelding { ID: number; GUID: string; DATUM: string; LID_ID: number; VELD_ID: number; NAAM: string; EMAIL: string | null; LIDTYPE_ID: number; }
 interface Dienst { ID: number; GUID: string; DATUM: string; LID_ID: number; TYPE_DIENST_ID: number; TYPE_DIENST: string; NAAM: string; }
-interface Lid { ID: number; GUID: string; VOORNAAM: string | null; NAAM: string; EMAIL: string | null; LIDTYPE_ID: number; }
+interface Lid { ID: number; GUID: string; VOORNAAM: string | null; NAAM: string; EMAIL: string | null; LIDTYPE_ID: number; GMAIL?: string | null; GMAIL_VOORKEUR?: boolean; }
 
 const nep = {
   rooster: [] as Rooster[],
@@ -219,7 +219,7 @@ async function behandel(req: IncomingMessage, res: ServerResponse): Promise<void
 // ---------------------------------------------------------------------------------------------------------------------
 // nep GoogleService: bewaart de mails; voor een adres in `mislukt` gooit hij een fout zoals Gmail dat zou doen
 // ---------------------------------------------------------------------------------------------------------------------
-interface Mail { to: string; subject: string; html: string }
+interface Mail { from?: string; to: string; subject: string; html: string; leden?: { naam: string; adres: string; alternatief?: string }[] }
 let mails: Mail[] = [];
 let mislukt = new Set<string>();
 const nepGoogle = {
@@ -328,8 +328,8 @@ test('lieren: rooster via GetObjects, daginfo aangemaakt zonder 404 en zonder fo
     'GET AanwezigLeden/GetObjects',
     'GET Daginfo/GetObjects',
     'POST Daginfo/SaveObject',
-    'GET Diensten/GetObjects',
     'GET Leden/GetObjects',
+    'GET Diensten/GetObjects',
   ]);
   assert.deepEqual(nep.verzoeken[0].query, { DATUM: MORGEN });
   assert.deepEqual(nep.verzoeken[1].query, { BEGIN_DATUM: MORGEN, EIND_DATUM: MORGEN, VLIEGVELD: '901' });
@@ -419,6 +419,29 @@ test('clubdag: alleen DDWV vliegers (LIDTYPE_ID 625) krijgen mail, geen crew mai
   assert.deepEqual(nep.verzoeken.find((v) => v.methode === 'POST')!.body,
     { STARTMETHODE_ID: 550, CLUB_BEDRIJF: true, DATUM: MORGEN, VELD_ID: 901, DDWV: true });
   assert.equal(foutmails().length, 0);
+});
+
+test('voorkeursadres: GMAIL_VOORKEUR uit de ledenlijst, ander adres als alternatief, afzender DDWV coördinator', async () => {
+  vulData(10);
+  Object.assign(piet, { GMAIL: 'piet.puk', GMAIL_VOORKEUR: true });
+  Object.assign(lierist, { GMAIL: 'lies.lier', GMAIL_VOORKEUR: false });
+  await workflow.run(VANDAAG);
+
+  const vlieger = gewoneMails().find((m) => m.subject.startsWith('DDWV Vliegdag') && m.to === 'piet.puk@gezc.org')!;
+  assert.ok(vlieger, 'vlieger mail naar het GMAIL adres');
+  assert.deepEqual(vlieger.leden, [{ naam: 'Piet Puk', adres: 'piet.puk@gezc.org', alternatief: 'piet@example.org' }]);
+  assert.ok(!gewoneMails().some((m) => m.to === 'piet@example.org'));
+
+  const crew = gewoneMails().find((m) => m.to === 'lies@example.org')!;
+  assert.deepEqual(crew.leden, [{ naam: 'Lies Lier', adres: 'lies@example.org', alternatief: 'lies.lier@gezc.org' }]);
+  assert.ok(gewoneMails().every((m) => m.from === 'ddwv@gezc.org'));
+});
+
+test('voorkeursadres: vlieger niet in de ledenlijst, dan EMAIL van de aanmelding', async () => {
+  vulData(3);
+  nep.leden = nep.leden.filter((l) => l.ID !== klaas.ID);
+  await workflow.run(VANDAAG);
+  assert.ok(gewoneMails().some((m) => m.to === 'klaas@example.org' && m.subject.startsWith('DDWV Vliegdag')));
 });
 
 test('aanhef: naam uit AanwezigLeden, ge-escaped', async () => {

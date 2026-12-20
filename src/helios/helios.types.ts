@@ -35,3 +35,12 @@ export enum HeliosDienstenTypes {
    EERSTE_GASTENVLIEGER = 1813,
    TWEEDE_GASTENVLIEGER = 1814,
 }
+
+// ref_types GROEP 20 (DDWV): de tarieven die de transacties workflow boekt
+export enum HeliosTransactieTypes {
+   INDIVIDUEEL_LIDMAATSCHAP = 2018,
+   ADMINISTRATIEKOSTEN = 2019,
+   BASIS_TARIEF = 2020,
+   EERSTE_LIERSTART = 2021,
+   EXTRA_LIERSTARTS = 2022,
+}

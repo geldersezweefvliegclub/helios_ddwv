@@ -1,3 +1,4 @@
+import { foutmailOntvanger } from '../../common/email.config';
 import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { GoogleService } from '../../google/google.service';
 import { buildErrorMail } from '../../common/error-mail.builder';
@@ -244,7 +245,7 @@ export class APIService {
     }
   }
 
-  // logt een foutstatus van Helios.js, mailt DDWV_ERROR_EMAIL en gooit een HttpException met dezelfde status en melding
+  // logt een foutstatus van Helios.js, mailt DDWV_ERROR_EMAIL (standaard ict@gezc.org) en gooit een HttpException met dezelfde status en melding
   private async handleError(response: Response, url: string): Promise<never> {
     const description = response.headers.get('X-Error-Message') || '';
     const errorMessage = `API call failed with status ${response.status} ${response.statusText} for ${url}. Description: ${description}`;
@@ -256,10 +257,7 @@ export class APIService {
   // Een foutmail die zelf niet verstuurd kan worden (bv. Gmail onbereikbaar) wordt alleen gelogd, zodat de
   // oorspronkelijke fout (de HttpException) niet verloren gaat
   private async sendErrorMail(subject: string, message: string): Promise<void> {
-    const to = process.env.DDWV_ERROR_EMAIL;
-    if (!to) {
-      return;
-    }
+    const to = foutmailOntvanger();
     try {
       await this.googleService.sendHtmlEmail({
         to,

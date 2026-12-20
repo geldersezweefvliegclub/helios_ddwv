@@ -6,6 +6,9 @@ import { AanwezigLedenService } from './services/aanwezig-leden.service';
 import { DienstenService } from './services/diensten.service';
 import { LedenService } from './services/leden.service';
 import { DaginfoService } from './services/daginfo.service';
+import { TransactiesService } from './services/transacties.service';
+import { StartlijstService } from './services/startlijst.service';
+import { TypesService } from './services/types.service';
 import { GoogleModule } from '../google/google.module';
 
 @Module({
@@ -17,7 +20,10 @@ import { GoogleModule } from '../google/google.module';
     AanwezigLedenService,
     DienstenService,
     LedenService,
-    DaginfoService
+    DaginfoService,
+    TransactiesService,
+    StartlijstService,
+    TypesService
   ],
   exports: [
     APIService,
@@ -26,7 +32,10 @@ import { GoogleModule } from '../google/google.module';
     AanwezigLedenService,
     DienstenService,
     LedenService,
-    DaginfoService
+    DaginfoService,
+    TransactiesService,
+    StartlijstService,
+    TypesService
   ]
 })
 export class HeliosModule {}
