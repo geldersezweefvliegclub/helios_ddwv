@@ -17,6 +17,13 @@ export interface LidRecord {
 export class LedenService {
   constructor(private readonly apiService: APIService) {}
 
+  // Eén lid op GUID, uit de ledenlijst; undefined als de GUID niet bestaat. Niet met Leden/GetObject?GUID=: een
+  // onbekende GUID (bv. een verkeerde link naar /bezwaar) geeft daar 404, en dan een foutmail
+  async getLidOpGuid(guid: string): Promise<LidRecord | undefined> {
+    const zoek = guid.toLowerCase();
+    return [...(await this.getLedenPerId()).values()].find((lid) => lid.GUID?.toLowerCase() === zoek);
+  }
+
   // Alle leden op ID. Een dienst noemt het lid met LID_ID, maar Leden/GetObject kent alleen ?GUID= (en Leden/GetObjects
   // filtert niet op ID), daarom de ledenlijst ophalen en daarin zoeken: één aanroep per run, ook bij veel diensten
   async getLedenPerId(): Promise<Map<number, LidRecord>> {

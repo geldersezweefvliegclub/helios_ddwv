@@ -1,3 +1,5 @@
+import { HttpModule } from './http/http.router';
+import { BezwaarModule } from './bezwaar/bezwaar.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -31,16 +33,18 @@ import { TransactiesModule } from './transacties/transacties.module';
         MQTT_BROKER_URL: Joi.string().allow('').optional(),
         MQTT_USERNAME: Joi.string().allow('').optional(),
         MQTT_PASSWORD: Joi.string().allow('').optional(),
-        HEALTH_PORT: Joi.number().integer().min(0).allow('').optional()
+        PORT: Joi.number().integer().min(0).allow('').optional()
       })
     }),
     ScheduleModule.forRoot(),
     EventEmitterModule.forRoot(),
+    HttpModule,                  // routes op PORT naast GET /Health (zoals /bezwaar)
     MqttModule,                  // heartbeat op MQTT en GET /Health
     HeliosModule,
     GoogleModule,
     DdwvBeslissingModule,
-    TransactiesModule
+    TransactiesModule,
+    BezwaarModule
   ]
 })
 export class AppModule {}

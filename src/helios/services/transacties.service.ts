@@ -13,6 +13,16 @@ export interface TransactieRecord {
   BEDRAG?: number | null;
   OMSCHRIJVING?: string;
   NAAM?: string | null;   // naam van het lid (GetObjects)
+  BETWIST?: boolean;      // het lid betwist de transactie (zie /bezwaar)
+  BEZWAAR?: string | null;
+  EXT_REF?: string | null;
+}
+
+// Wijziging van een transactie (PUT Transacties/SaveObject, UpdateOperTransactieDto), aangewezen met de GUID
+export interface TransactieUpdate {
+  GUID: string;
+  BETWIST?: boolean;
+  BEZWAAR?: string | null;
 }
 
 // Nieuwe transactie (POST Transacties/SaveObject, CreateOperTransactieDto). BEDRAG is een decimale string ("20.00"),
@@ -37,6 +47,19 @@ export class TransactiesService {
       VLIEGDAG: vliegdag
     });
     return response.dataset ?? [];
+  }
+
+  // de (niet verwijderde) transacties van één lid op een vliegdag
+  async getTransactiesVanLid(lidGuid: string, vliegdag: string): Promise<TransactieRecord[]> {
+    const response = await this.apiService.get<HeliosDatasetResponse<TransactieRecord>>('Transacties/GetObjects', {
+      LID_GUID: lidGuid,
+      VLIEGDAG: vliegdag
+    });
+    return response.dataset ?? [];
+  }
+
+  async updateTransactie(transactie: TransactieUpdate): Promise<TransactieRecord> {
+    return this.apiService.put<TransactieRecord>('Transacties/SaveObject', transactie);
   }
 
   async addTransactie(transactie: TransactieNieuw): Promise<TransactieRecord> {

@@ -28,6 +28,26 @@ Every run (daily at 21:00, `CRON_DDWV_BESLISSING`) it works for tomorrow:
 A mail that cannot be sent is logged and skipped; at the end one error mail to `DDWV_ERROR_EMAIL` lists the failed
 recipients. All mail to members is sent from the DDWV coordinator (`DDWV_EMAIL`, default `ddwv@gezc.org`).
 
+### Bezwaar (`src/bezwaar/`)
+
+The transaction mail links to `BEZWAAR_URL?LID_GUID=&DATUM=`. The page is served on `PORT` at the path of
+`BEZWAAR_URL` (e.g. `/ddwv/bezwaar` for `https://helios.gezc.org/ddwv/bezwaar`), so a reverse proxy only has to pass
+the path on unchanged. The app itself serves plain http. Both parameters are required.
+
+- `GET <path>?LID_GUID=<guid>&DATUM=<yyyy-MM-dd>` shows the member's transactions of that flying day
+  (`Transacties/GetObjects?LID_GUID=&VLIEGDAG=`) with a checkbox per row and a text field (`templates/bezwaar.html`).
+  **Indienen** is enabled when at least one row is checked and the objection has at least 10 words (at most 250
+  characters, the size of `BEZWAAR`). Rows already disputed are shown checked and can be unchecked; the text field
+  then holds the earlier objection and **Intrekken bezwaar** withdraws it (after a confirmation). A missing,
+  invalid or unknown `LID_GUID` or `DATUM`, or a day without transactions, shows a message page (400/404) and no error
+  mail; the member is looked up in `Leden/GetObjects`, not with `Leden/GetObject` (a 404 there sends an error mail).
+- `POST <path>` (form) with `ACTIE=indienen` checks the same rules on the server and stores the page as the member left
+  it: every checked transaction gets `BETWIST: true` and the same `BEZWAAR`, a disputed transaction that is no longer
+  checked gets `BETWIST: false, BEZWAAR: null` (`PUT Transacties/SaveObject {GUID, BETWIST, BEZWAAR}`, permission
+  `Transacties.UpdateObject` of lidtype Systeem account). `ACTIE=intrekken` withdraws all disputed transactions of
+  the day. Both mail `GOOGLE_ADMIN_EMAIL` (`templates/ddwv-bezwaar-melding.html`). If that mail fails, the change is
+  still stored and an error mail goes to `DDWV_ERROR_EMAIL`.
+
 ### E-mail address of a member
 
 The same as helios2email: `GMAIL_VOORKEUR` (from `Leden/GetObjects`) decides whether the mail goes to `EMAIL` or to
@@ -144,13 +164,13 @@ Optional environment variables:
 - `DDWV_ERROR_EMAIL` recipient for error mails: failed Helios.js calls, transactions of the day already booked, missing DDWV tariff, mails that could not be sent, no roster (default: `ict@gezc.org`)
 - `LOGGER_LEVEL` (default: `info`), `LOGGER_SERVER_URL` and `LOGGER_API_KEY` (Seq), `INSTANCE` (default: `Local`)
 - `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` MQTT broker, only for the heartbeat (no value: no heartbeat)
-- `HEALTH_PORT` port of `GET /Health` (default: `3000`, `0` disables it)
+- `PORT` port of `GET /Health` and the objection page (default: `3000`, `0` disables both)
 
 ## Heartbeat and health
 
 With `MQTT_BROKER_URL` helios_ddwv sends a heartbeat on `gezc/heartbeat/helios_ddwv/<INSTANCE>` (retained, with Last
 Will): after startup, every minute and after every ERROR in the log (`src/mqtt`, Helios handleiding 7.6). It does not
-subscribe to Helios.js messages. `GET /Health` on `HEALTH_PORT` returns the latest heartbeat message: HTTP 200 if
+subscribe to Helios.js messages. `GET /Health` on `PORT` returns the latest heartbeat message: HTTP 200 if
 `STATUS_GOED`, otherwise 503, also without MQTT (`health.server.ts`, handleiding 7.8). The Docker image uses it as
 `HEALTHCHECK`.
 

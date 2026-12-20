@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DDWV bezwaar {DATUM}</title>
+    <style>
+        html, body { height: 100%; margin: 0; }
+        body { display: flex; flex-direction: column; font-family: Arial, sans-serif; background-color: #ffffff; color: #333333; }
+        header { display: flex; align-items: center; justify-content: space-between; background-color: #eeeeee; padding: 20px; }
+        header h1 { margin: 0; font-size: 26px; font-weight: 600; }
+        header img { display: block; width: 120px; border: 0; }
+        main { flex: 1; overflow-y: auto; padding: 20px; font-size: 16px; line-height: 1.5; }
+        table { width: 100%; border: 1px solid #333; border-collapse: collapse; }
+        th, td { border: 1px solid #333; padding: 6px 8px; text-align: left; }
+        .smal { width: 1%; white-space: nowrap; }
+        .rechts { text-align: right; }
+        .midden { text-align: center; }
+        tbody tr { cursor: pointer; }
+        tbody tr.gekozen { background-color: #fdf3e1; }
+        .status { margin-left: 8px; padding: 1px 6px; font-size: 12px; color: #8a5300; background-color: #fde7c2; border-radius: 3px; white-space: nowrap; }
+        input[type=checkbox] { width: 18px; height: 18px; cursor: pointer; }
+        label { display: block; margin-top: 20px; font-weight: 600; }
+        textarea { box-sizing: border-box; width: 100%; min-height: 120px; margin-top: 6px; padding: 8px; font: inherit; border: 1px solid #333; resize: vertical; }
+        .teller { font-size: 14px; color: #555555; }
+        .teller.genoeg { color: #2e7d32; }
+        footer { display: flex; align-items: center; justify-content: space-between; gap: 20px; background-color: #eeeeee; padding: 15px 20px; }
+        footer p { margin: 0; font-size: 14px; color: #555555; }
+        footer a { color: #1a73e8; text-decoration: none; }
+        button { padding: 10px 28px; font-size: 16px; font-weight: 600; color: #ffffff; background-color: #1a73e8; border: 0; border-radius: 4px; cursor: pointer; }
+        button:disabled { background-color: #b0b0b0; cursor: not-allowed; }
+        button.secundair { color: #1a73e8; background-color: #ffffff; border: 1px solid #1a73e8; }
+        .knoppen { display: flex; gap: 12px; }
+    </style>
+</head>
+<body>
+<form method="post" action="" style="display:contents;">
+    <input type="hidden" name="LID_GUID" value="{LID_GUID}" />
+    <input type="hidden" name="DATUM" value="{DATUM_YMD}" />
+
+    <header>
+        <h1>DDWV</h1>
+        <img src="data:image/png;base64,{base64img}" alt="Logo" />
+    </header>
+
+    <main>
+        <p>Beste {VOORNAAM},</p>
+        <p>Hieronder staan de kosten die voor de DDWV vliegdag van {DATUM} in rekening zijn gebracht. {INTRO}</p>
+
+        <table>
+            <thead>
+            <tr>
+                <th class="smal midden">Bezwaar</th>
+                <th>Omschrijving</th>
+                <th class="smal rechts">Aantal</th>
+                <th class="smal rechts">Bedrag</th>
+            </tr>
+            </thead>
+            <tbody>{TRANSACTIE_REGELS}</tbody>
+            <tfoot>
+            <tr>
+                <th colspan="3">Totaal</th>
+                <th class="smal rechts">{TOTAAL}</th>
+            </tr>
+            </tfoot>
+        </table>
+
+        <label for="BEZWAAR">Waarom klopt het niet?</label>
+        <textarea id="BEZWAAR" name="BEZWAAR" maxlength="{MAX_TEKENS}"
+                  placeholder="Licht je bezwaar toe in minimaal {MIN_WOORDEN} woorden">{BEZWAAR}</textarea>
+        <div class="teller" id="teller"></div>
+    </main>
+
+    <footer>
+        <p>Bezoek onze website: <a href="https://www.gezc.org">www.gezc.org</a></p>
+        <div class="knoppen">
+            {INTREKKEN_KNOP}
+            <button type="submit" name="ACTIE" value="indienen" id="indienen" disabled>Indienen</button>
+        </div>
+    </footer>
+</form>
+
+<script>
+    (function () {
+        var MIN_WOORDEN = {MIN_WOORDEN};
+        var vakjes = Array.prototype.slice.call(document.querySelectorAll('input[name=GUID]'));
+        var tekst = document.getElementById('BEZWAAR');
+        var teller = document.getElementById('teller');
+        var knop = document.getElementById('indienen');
+
+        function woorden(waarde) {
+            return waarde.trim().split(/\s+/).filter(function (w) { return w.length > 0; }).length;
+        }
+
+        function bijwerken() {
+            var aantal = woorden(tekst.value);
+            var gekozen = vakjes.filter(function (v) { return v.checked; }).length;
+            vakjes.forEach(function (v) { v.closest('tr').classList.toggle('gekozen', v.checked); });
+            teller.textContent = aantal + ' van minimaal ' + MIN_WOORDEN + ' woorden' + (gekozen === 0 ? ', vink tenminste één regel aan' : '');
+            teller.classList.toggle('genoeg', aantal >= MIN_WOORDEN);
+            knop.disabled = gekozen === 0 || aantal < MIN_WOORDEN;
+        }
+
+        // klikken op de regel zet het vinkje aan of uit
+        vakjes.forEach(function (v) {
+            v.addEventListener('change', bijwerken);
+            v.closest('tr').addEventListener('click', function (e) {
+                if (e.target !== v) { v.checked = !v.checked; bijwerken(); }
+            });
+        });
+        tekst.addEventListener('input', bijwerken);
+        // intrekken alleen na bevestiging; daarna niet nog een keer versturen
+        var intrekken = document.getElementById('intrekken');
+        if (intrekken) {
+            intrekken.addEventListener('click', function (e) {
+                if (!confirm('Weet je zeker dat je je bezwaar wilt intrekken?')) { e.preventDefault(); }
+            });
+        }
+        knop.form.addEventListener('submit', function () {
+            setTimeout(function () {
+                knop.disabled = true;
+                if (intrekken) { intrekken.disabled = true; }
+            }, 0);
+        });
+        bijwerken();
+    })();
+</script>
+</body>
+</html>

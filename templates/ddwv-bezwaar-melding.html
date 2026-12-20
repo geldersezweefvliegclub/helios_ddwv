@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf8" />
+</head>
+<body style="margin:0; padding:0; font-family:Arial, sans-serif; background-color:#f5f5f5;">
+
+<table style="width:100%; border-collapse:collapse; background-color:#ffffff; border-radius:6px; overflow:hidden;">
+    <tr>
+        <td style="background-color:#eeeeee; padding:20px;">
+            <table style="width:100%; border-collapse:collapse;">
+                <tr>
+                    <td style="vertical-align:middle; text-align:left;">
+                        <h1 style="margin:0; font-size:26px; font-weight:600;">
+                            DDWV
+                        </h1>
+                    </td>
+                    <td align="right" style="vertical-align:middle; text-align:right;">
+                        <img src="data:image/png;base64,{base64img}"
+                             alt="Logo"
+                             width="120"
+                             align="right"
+                             style="display:block; margin-left:auto; border:0;">
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+    <tr>
+        <td style="padding:20px; font-family:Arial, sans-serif; color:#333333; font-size:16px; line-height:1.5;">
+            <p>Beste DDWV coördinator,</p>
+            <p>{INLEIDING}</p>
+            <table width="100%" style="width:100%; border: 1px solid #333; border-collapse: collapse;">
+                <thead>
+                <tr>
+                    <th {STYLE}>Omschrijving</th>
+                    <th {STYLE_RECHTS}>Aantal</th>
+                    <th {STYLE_RECHTS}>Bedrag</th>
+                </tr>
+                </thead>
+                <tbody>{TRANSACTIE_REGELS}</tbody>
+                <tfoot>
+                <tr>
+                    <th {STYLE} colspan="2">{TOTAAL_LABEL}</th>
+                    <th {STYLE_RECHTS}>{TOTAAL}</th>
+                </tr>
+                </tfoot>
+            </table>
+            <p><b>{BEZWAAR_KOP}</b></p>
+            <p style="border-left:4px solid #eeeeee; padding-left:12px;">{BEZWAAR}</p>
+        </td>
+    </tr>
+
+    <tr>
+        <td style="padding:0 20px 20px 20px; font-family:Arial, sans-serif; color:#333333; font-size:16px; line-height:1.5;">
+            <p>Met vriendelijke groet,</p>
+            <p>helios_ddwv</p>
+        </td>
+    </tr>
+
+    <!-- Footer -->
+    <tr>
+        <td style="background-color:#eeeeee; padding:15px; text-align:center;">
+            <p style="margin:0; font-size:14px; color:#555555;">
+                Bezoek onze website:
+                <a href="https://www.gezc.org"
+                   style="color:#1a73e8; text-decoration:none;">
+                    www.gezc.org
+                </a>
+            </p>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
