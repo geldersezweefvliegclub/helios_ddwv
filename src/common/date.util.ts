@@ -13,6 +13,12 @@ export function tomorrow(base = new Date()): Date {
   return next;
 }
 
+export function yesterday(base = new Date()): Date {
+  const previous = new Date(base);
+  previous.setDate(previous.getDate() - 1);
+  return previous;
+}
+
 export function toDutchDisplay(date: Date): string {
   const dayName = DUTCH_DAYS[date.getDay()];
   const day = `${date.getDate()}`.padStart(2, '0');

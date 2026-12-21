@@ -48,7 +48,7 @@ export const isTariefTransactie = (transactie: { TYPE_ID?: number }) =>
 const isClubVlieger = (lidtypeId: number | null | undefined) => lidtypeId != null && CLUBVLIEGERS.includes(lidtypeId);
 
 /*
- Maakt de DDWV transacties van een vliegdag aan (de scheduler: vandaag, om 23:45), overgenomen van DDWV.MaakTransacties in Helios (PHP):
+ Maakt de DDWV transacties van een vliegdag aan (de scheduler: de vliegdag van gisteren, om 23:45 de dag erna), overgenomen van DDWV.MaakTransacties in Helios (PHP):
   - een vlieger met een start op Terlet betaalt het basistarief, lierstarts (eerste en extra), een individueel
     lidmaatschap als het geen clubvlieger of veteraan is, en administratiekosten
   - wie zich vooraf aangemeld heeft (VOORAANMELDING) maar niet gevlogen heeft, betaalt het basistarief en
@@ -76,7 +76,7 @@ export class TransactiesWorkflowService {
     private readonly mailBuilder: TransactiesMailBuilder
   ) {}
 
-  // Maakt de DDWV transacties van een vliegdag aan (datum "yyyy-MM-dd"); de scheduler geeft vandaag mee
+  // Maakt de DDWV transacties van een vliegdag aan (datum "yyyy-MM-dd"); de scheduler geeft gisteren mee
   async run(datum: string): Promise<void> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(datum) || isNaN(Date.parse(datum))) {
       throw new Error(`Ongeldige datum ${datum}, verwacht yyyy-MM-dd`);

@@ -63,15 +63,18 @@ warnings.
 
 ### DDWV transacties (`src/transacties/`)
 
-Every run (23:45 on weekdays, Monday to Friday, from 1 April to 30 September, `CRON_TRANSACTIES`) it works for today
+Every run (23:45, Tuesday to Saturday, April to October, `CRON_TRANSACTIES`) it works for **yesterday**: the
+transactions of a flying day are made the day after, so the crew has a day to get the start list and registrations
+right. A flying day from Monday to Friday is booked the next evening, so 30 September is booked on 1 October; days
+that are not a DDWV day in the roster (e.g. 31 March, or a day in October) are skipped
 (`src/transacties/transacties-workflow.service.ts`):
 
 1. Logs into Helios.js (or reuses the session).
-2. Reads today's roster (`Rooster/GetObjects?DATUM=<today>`). Not a DDWV day: stop, no mail. No roster: error mail, stop.
-3. Reads today's transactions (`Transacties/GetObjects?VLIEGDAG=<today>`). If any of the types below already exists,
+2. Reads the roster of that day (`Rooster/GetObjects?DATUM=<yesterday>`). Not a DDWV day: stop, no mail. No roster: error mail, stop.
+3. Reads the transactions of that day (`Transacties/GetObjects?VLIEGDAG=<yesterday>`). If any of the types below already exists,
    the day has been booked: error mail, nothing is booked twice. To book a day again, first mark its transactions as
    deleted in Helios.
-4. Reads today's starts (`Startlijst/GetObjects?DATUM=`) and registrations on Terlet
+4. Reads that day's starts (`Startlijst/GetObjects?DATUM=`) and registrations on Terlet
    (`AanwezigLeden/GetObjects?...&VLIEGVELD=901`), and decides who pays:
    - a pilot with a start (with a start time) on Terlet
    - a member who registered in advance (`VOORAANMELDING`) but did not fly
@@ -157,7 +160,7 @@ Optional environment variables:
 - `TEMPLATE_PATH` folder with the HTML templates and `gezc-logo.png` (default: `./templates`)
 - `VERZENDEN_EMAIL` (`false` disables sending and logs instead)
 - `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
-- `CRON_TRANSACTIES` (default: `45 23 * 4-9 1-5`: 23:45, Monday to Friday, April to September)
+- `CRON_TRANSACTIES` (default: `45 23 * 4-10 2-6`: 23:45, Tuesday to Saturday, April to October; books yesterday)
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)
 - `DDWV_EMAIL` sender of all mail to members (decision, crew, transactions): the DDWV coordinator (default:
   `ddwv@gezc.org`); it must be a "send mail as" address of `GOOGLE_ADMIN_EMAIL`

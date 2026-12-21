@@ -12,7 +12,7 @@ import { dagen, TransactiesVergelijkService, vergelijkingRapport } from './trans
 
 // DDWV transacties met de hand, zonder de scheduler:
 //   transacties.cli <datum> [tot]                      de transacties van <datum> (t/m [tot]) aanmaken, per dag zoals
-//                                                      de cron om 23:45: alleen DDWV dagen, niets dubbel
+//                                                      de cron (23:45 de dag erna): alleen DDWV dagen, niets dubbel
 //   transacties.cli --vergelijk <van> <tot> [bestand]  alleen berekenen en vergelijken met de transacties in Helios,
 //                                                      er wordt niets geboekt; het rapport ook naar [bestand]
 // Datums als yyyy-MM-dd. Lokaal: npm run transacties -- <argumenten>; in de container: node dist/transacties.cli.js
