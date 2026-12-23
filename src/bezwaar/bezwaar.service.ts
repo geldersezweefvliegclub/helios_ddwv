@@ -4,9 +4,9 @@ import { LedenService, LidRecord } from '../helios/services/leden.service';
 import { TransactieRecord, TransactiesService } from '../helios/services/transacties.service';
 import { GoogleService } from '../google/google.service';
 import { buildErrorMail } from '../common/error-mail.builder';
-import { foutmailOntvanger } from '../common/email.config';
+import { ddwvAfzender, foutmailOntvanger } from '../common/email.config';
 import { BezwaarPaginaBuilder } from './bezwaar-pagina.builder';
-import { aantalWoorden, MAX_TEKENS, MIN_WOORDEN } from './bezwaar.regels';
+import { aantalWoorden, isGefactureerd, MAX_TEKENS, MIN_WOORDEN } from './bezwaar.regels';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
@@ -55,20 +55,24 @@ export class BezwaarService {
   // het lid en zijn transacties van de vliegdag; een ongeldige of onbekende LID_GUID of DATUM geeft een BezwaarFout
   async laad(lidGuid: string | null | undefined, datum: string | null | undefined): Promise<BezwaarGegevens> {
     if (!lidGuid || !datum) {
-      throw new BezwaarFout(400, 'Onvolledige link', 'De link mist LID_GUID of DATUM. Gebruik de link uit de e-mail met de kosten van je DDWV vliegdag.');
+      throw new BezwaarFout(400, 'Onvolledige link', 'De link mist LID_GUID of DATUM. Gebruik de link uit de e-mail van je DDWV vliegdag.');
     }
     if (!GUID.test(lidGuid) || !DATUM.test(datum) || isNaN(Date.parse(datum))) {
-      throw new BezwaarFout(400, 'Ongeldige link', 'De link is niet geldig. Gebruik de link uit de e-mail met de kosten van je DDWV vliegdag.');
+      throw new BezwaarFout(400, 'Ongeldige link', 'De link is niet geldig. Gebruik de link uit de e-mail van je DDWV vliegdag.');
     }
 
     await this.loginService.login();
     const lid = await this.ledenService.getLidOpGuid(lidGuid);
     if (!lid?.GUID) {
-      throw new BezwaarFout(404, 'Niet gevonden', 'Deze link hoort niet bij een lid. Gebruik de link uit de e-mail met de kosten van je DDWV vliegdag.');
+      throw new BezwaarFout(404, 'Niet gevonden', 'Deze link hoort niet bij een lid. Gebruik de link uit de e-mail van je DDWV vliegdag.');
     }
     const transacties = await this.transactiesService.getTransactiesVanLid(lid.GUID, datum);
     if (transacties.length === 0) {
-      throw new BezwaarFout(404, 'Geen kosten gevonden', 'Er staan voor deze vliegdag geen kosten op je naam.');
+      throw new BezwaarFout(404, 'Geen factuur regels gevonden', 'Er staan voor deze vliegdag geen kosten op je naam.');
+    }
+    if (transacties.every(isGefactureerd)) {
+      throw new BezwaarFout(409, 'Er is al gefactureerd', 'De kosten van deze vliegdag zijn al gefactureerd. Je kunt geen bezwaar ' +
+        `meer maken. Neem contact op met de DDWV coördinator (${ddwvAfzender()}).`);
     }
     return { lid, datum, transacties };
   }
@@ -88,13 +92,17 @@ export class BezwaarService {
     if (betwist.length !== gekozen.size) {
       throw new BezwaarFout(400, 'Onbekende regel', 'Een gekozen regel hoort niet bij jouw kosten van deze vliegdag.');
     }
+    if (betwist.some(isGefactureerd)) {
+      throw new BezwaarFout(409, 'Al gefactureerd', 'Een gekozen regel is al gefactureerd; daar kun je geen bezwaar meer tegen maken.');
+    }
     if (aantalWoorden(bezwaar) < MIN_WOORDEN) {
       throw new BezwaarFout(400, 'Bezwaar te kort', `Licht je bezwaar toe in minimaal ${MIN_WOORDEN} woorden.`);
     }
     if (bezwaar.length > MAX_TEKENS) {
       throw new BezwaarFout(400, 'Bezwaar te lang', `Je bezwaar mag maximaal ${MAX_TEKENS} tekens zijn.`);
     }
-    const ingetrokken = transacties.filter((t) => t.BETWIST === true && !betwist.includes(t));
+    // een gefactureerde regel staat op de pagina uit te zetten niet aan (disabled) en wordt niet meegestuurd: die blijft zoals hij is
+    const ingetrokken = transacties.filter((t) => t.BETWIST === true && !betwist.includes(t) && !isGefactureerd(t));
 
     // alleen wat verandert
     for (const t of betwist.filter((t) => t.BETWIST !== true || t.BEZWAAR !== bezwaar)) {
@@ -111,9 +119,12 @@ export class BezwaarService {
   // trekt het bezwaar in tegen alle betwiste transacties van het lid op de vliegdag, en mailt de DDWV coördinator
   async trekIn(lidGuid: string, datum: string): Promise<Uitkomst> {
     const gegevens = await this.laad(lidGuid, datum);
-    const ingetrokken = gegevens.transacties.filter((t) => t.BETWIST === true);
+    // een gefactureerde regel blijft betwist: de factuur is verstuurd, de DDWV coördinator handelt het af
+    const ingetrokken = gegevens.transacties.filter((t) => t.BETWIST === true && !isGefactureerd(t));
     if (ingetrokken.length === 0) {
-      throw new BezwaarFout(409, 'Geen bezwaar', 'Er is geen bezwaar om in te trekken.');
+      throw new BezwaarFout(409, 'Geen bezwaar', gegevens.transacties.some((t) => t.BETWIST === true)
+        ? 'Je bezwaar kan niet meer ingetrokken worden: de regels zijn al gefactureerd.'
+        : 'Er is geen bezwaar om in te trekken.');
     }
     const bezwaar = ingetrokken.find((t) => t.BEZWAAR)?.BEZWAAR ?? '';
     await this.trekRegelsIn(ingetrokken);

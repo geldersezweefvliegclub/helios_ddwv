@@ -41,11 +41,14 @@ the path on unchanged. The app itself serves plain http. Both parameters are req
   then holds the earlier objection and **Intrekken bezwaar** withdraws it (after a confirmation). A missing,
   invalid or unknown `LID_GUID` or `DATUM`, or a day without transactions, shows a message page (400/404) and no error
   mail; the member is looked up in `Leden/GetObjects`, not with `Leden/GetObject` (a 404 there sends an error mail).
+  A row that has been invoiced (`EXT_REF` set by helios-sync) can no longer be disputed or withdrawn: it is shown with
+  the label *gefactureerd* and a disabled checkbox. If every row of the day is invoiced, a message page (409) says so.
 - `POST <path>` (form) with `ACTIE=indienen` checks the same rules on the server and stores the page as the member left
   it: every checked transaction gets `BETWIST: true` and the same `BEZWAAR`, a disputed transaction that is no longer
   checked gets `BETWIST: false, BEZWAAR: null` (`PUT Transacties/SaveObject {GUID, BETWIST, BEZWAAR}`, permission
   `Transacties.UpdateObject` of lidtype Systeem account). `ACTIE=intrekken` withdraws all disputed transactions of
-  the day. Both mail `GOOGLE_ADMIN_EMAIL` (`templates/ddwv-bezwaar-melding.html`). If that mail fails, the change is
+  the day. An invoiced transaction is never changed: choosing one gives 409, and it is not withdrawn when the rest
+  is adjusted or withdrawn. Both mail `GOOGLE_ADMIN_EMAIL` (`templates/ddwv-bezwaar-melding.html`). If that mail fails, the change is
   still stored and an error mail goes to `DDWV_ERROR_EMAIL`.
 
 ### E-mail address of a member

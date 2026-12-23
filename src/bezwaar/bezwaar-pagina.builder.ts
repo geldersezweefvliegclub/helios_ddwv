@@ -4,7 +4,7 @@ import { toDutchDisplay } from '../common/date.util';
 import { LidRecord } from '../helios/services/leden.service';
 import { TransactieRecord } from '../helios/services/transacties.service';
 import { formatBedrag } from '../transacties/transacties-mail.builder';
-import { MAX_TEKENS, MIN_WOORDEN } from './bezwaar.regels';
+import { isGefactureerd, MAX_TEKENS, MIN_WOORDEN } from './bezwaar.regels';
 
 const STYLE = 'style="border:1px solid #333; padding:6px 8px; text-align:left;"';
 const STYLE_RECHTS = 'style="border:1px solid #333; padding:6px 8px; text-align:right; width:1%; white-space:nowrap;"';
@@ -22,20 +22,25 @@ export class BezwaarPaginaBuilder {
   // De pagina met de transacties en een vinkje per regel. Een regel die al betwist is staat aangevinkt en kan uitgezet
   // worden; het tekstveld bevat dan het eerdere bezwaar en er is een knop om het bezwaar in te trekken
   buildPagina(lid: LidRecord, datum: string, transacties: TransactieRecord[]): string {
-    const betwist = transacties.filter((t) => t.BETWIST === true);
+    // een gefactureerde regel is niet aan of uit te vinken: de factuur is verstuurd
+    const betwist = transacties.filter((t) => t.BETWIST === true && !isGefactureerd(t));
+    const gefactureerd = transacties.some(isGefactureerd);
     const regels = transacties.map((t) => `
-            <tr>
-                <td class="smal midden"><input type="checkbox" name="GUID" value="${escapeHtml(t.GUID)}"${t.BETWIST === true ? ' checked' : ''} aria-label="Bezwaar tegen ${escapeHtml(t.OMSCHRIJVING)}" /></td>
-                <td>${escapeHtml(t.OMSCHRIJVING)}${t.BETWIST === true ? ' <span class="status">bezwaar ingediend</span>' : ''}</td>
+            <tr${isGefactureerd(t) ? ' class="gefactureerd"' : ''}>
+                <td class="smal midden"><input type="checkbox" name="GUID" value="${escapeHtml(t.GUID)}"${t.BETWIST === true ? ' checked' : ''}${isGefactureerd(t) ? ' disabled' : ''} aria-label="Bezwaar tegen ${escapeHtml(t.OMSCHRIJVING)}" /></td>
+                <td>${escapeHtml(t.OMSCHRIJVING)}${t.BETWIST === true ? ' <span class="status">bezwaar ingediend</span>' : ''}${isGefactureerd(t) ? ' <span class="status gefactureerd">gefactureerd</span>' : ''}</td>
                 <td class="smal rechts">${escapeHtml(t.EENHEDEN ?? 1)}</td>
                 <td class="smal rechts">${escapeHtml(formatBedrag(bedragVan(t)))}</td>
             </tr>`).join('');
 
-    const intro = betwist.length > 0
+    const nietMeer = gefactureerd
+      ? ' Regels die al gefactureerd zijn, kun je niet meer betwisten en een bezwaar daartegen kun je niet meer intrekken.'
+      : '';
+    const intro = (betwist.length > 0
       ? 'Je hebt al bezwaar gemaakt tegen de aangevinkte regels. Je kunt je bezwaar aanpassen (regels aan- of uitvinken, ' +
         'de toelichting wijzigen) en opnieuw indienen, of het bezwaar helemaal intrekken.'
       : 'Klopt een regel volgens jou niet, vink die dan aan en leg in het tekstveld uit waarom. Je bezwaar geldt voor alle ' +
-        'regels die je aanvinkt. De DDWV coördinator bekijkt je bezwaar en neemt contact met je op.';
+        'regels die je aanvinkt. De DDWV coördinator bekijkt je bezwaar en neemt contact met je op.') + nietMeer;
 
     return renderTemplate(loadTemplate('bezwaar.html'), {
       VOORNAAM: lid.VOORNAAM || lid.NAAM || 'lid',

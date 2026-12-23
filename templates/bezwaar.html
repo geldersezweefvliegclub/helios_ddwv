@@ -20,6 +20,9 @@
         tbody tr.gekozen { background-color: #fdf3e1; }
         .status { margin-left: 8px; padding: 1px 6px; font-size: 12px; color: #8a5300; background-color: #fde7c2; border-radius: 3px; white-space: nowrap; }
         input[type=checkbox] { width: 18px; height: 18px; cursor: pointer; }
+        tbody tr.gefactureerd { cursor: default; color: #888888; }
+        tbody tr.gefactureerd input[type=checkbox] { cursor: not-allowed; }
+        .status.gefactureerd { color: #555555; background-color: #e4e4e4; }
         label { display: block; margin-top: 20px; font-weight: 600; }
         textarea { box-sizing: border-box; width: 100%; min-height: 120px; margin-top: 6px; padding: 8px; font: inherit; border: 1px solid #333; resize: vertical; }
         .teller { font-size: 14px; color: #555555; }
@@ -83,7 +86,8 @@
 <script>
     (function () {
         var MIN_WOORDEN = {MIN_WOORDEN};
-        var vakjes = Array.prototype.slice.call(document.querySelectorAll('input[name=GUID]'));
+        // alleen de regels die nog niet gefactureerd zijn (een gefactureerde regel is disabled)
+        var vakjes = Array.prototype.slice.call(document.querySelectorAll('input[name=GUID]:not([disabled])'));
         var tekst = document.getElementById('BEZWAAR');
         var teller = document.getElementById('teller');
         var knop = document.getElementById('indienen');

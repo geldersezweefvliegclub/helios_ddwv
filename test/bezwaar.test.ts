@@ -39,7 +39,7 @@ const UPDATE_VELDEN = ['ID', 'GUID', 'DATUM', 'VLIEGDAG', 'LID_ID', 'INGEVOERD_I
   'BETAAL_URL', 'VERWIJDERD', 'LAATSTE_AANPASSING'];
 
 interface Lid { ID: number; GUID: string; VOORNAAM: string | null; NAAM: string; EMAIL: string | null }
-interface Transactie { ID: number; GUID: string; LID_ID: number; VLIEGDAG: string; EENHEDEN: number; BEDRAG: number; OMSCHRIJVING: string; BETWIST: boolean; BEZWAAR: string | null }
+interface Transactie { ID: number; GUID: string; LID_ID: number; VLIEGDAG: string; EENHEDEN: number; BEDRAG: number; OMSCHRIJVING: string; BETWIST: boolean; BEZWAAR: string | null; EXT_REF?: string | null }
 
 const DIRK: Lid = { ID: 10, GUID: randomUUID(), VOORNAAM: 'Dirk', NAAM: 'Dirk <b>DDWV</b>', EMAIL: 'dirk@example.org' };
 const ANNA: Lid = { ID: 20, GUID: randomUUID(), VOORNAAM: 'Anna', NAAM: 'Anna Aanmelder', EMAIL: 'anna@example.org' };
@@ -341,6 +341,59 @@ test('POST /bezwaar: mail aan de coördinator mislukt, bezwaar staat wel in Heli
   assert.equal(res.status, 200);
   assert.equal(nep.transacties[0].BETWIST, true);
   assert.deepEqual(mails.map((m) => [m.to, m.subject]), [[FOUT_EMAIL, 'helios_ddwv: bezwaar mail niet verstuurd']]);
+});
+
+test('GET /bezwaar: gefactureerde regel (EXT_REF) niet aan of uit te vinken; alles gefactureerd: geen bezwaar mogelijk', async () => {
+  const [basis, lier] = nep.transacties;
+  Object.assign(basis, { EXT_REF: 'F2026-0123', BETWIST: true, BEZWAAR: 'oud bezwaar' });
+  Object.assign(lier, { EXT_REF: 'F2026-0123' });
+  let html = await (await pagina(`?LID_GUID=${DIRK.GUID}&DATUM=${DATUM}`)).text();
+  assert.ok(html.includes(`value="${basis.GUID}" checked disabled`));
+  assert.ok(html.includes(`value="${lier.GUID}" disabled`));
+  assert.equal((html.match(/ disabled /g) ?? []).length, 2);
+  assert.equal((html.match(/class="status gefactureerd"/g) ?? []).length, 2);
+  assert.match(html, /al gefactureerd zijn, kun je niet meer betwisten/);
+  assert.doesNotMatch(html, /Intrekken bezwaar<\/button>/);   // het enige bezwaar is gefactureerd
+
+  nep.transacties[2].EXT_REF = 'F2026-0124';
+  const res = await pagina(`?LID_GUID=${DIRK.GUID}&DATUM=${DATUM}`);
+  assert.equal(res.status, 409);
+  html = await res.text();
+  assert.match(html, /Er is al gefactureerd/);
+  assert.match(html, /geen bezwaar meer maken/);
+  assert.doesNotMatch(html, /name="GUID"/);
+  assert.equal(mails.length, 0);   // geen foutmail
+});
+
+test('POST /bezwaar: gefactureerde regel niet te betwisten, niet ingetrokken bij aanpassen en niet bij intrekken', async () => {
+  const [basis, lier, extra] = nep.transacties;
+  Object.assign(basis, { EXT_REF: 'F2026-0123', BETWIST: true, BEZWAAR: 'oud bezwaar' });
+
+  // een gefactureerde regel kiezen: 409, niets gewijzigd
+  let res = await indienen([['LID_GUID', DIRK.GUID], ['DATUM', DATUM], ['ACTIE', 'indienen'], ['GUID', basis.GUID], ['GUID', lier.GUID], ['BEZWAAR', BEZWAAR]]);
+  assert.equal(res.status, 409);
+  assert.match(await res.text(), /al gefactureerd/);
+  assert.equal(updates().length, 0);
+
+  // de gefactureerde (disabled) regel wordt niet meegestuurd en blijft betwist
+  res = await indienen([['LID_GUID', DIRK.GUID], ['DATUM', DATUM], ['ACTIE', 'indienen'], ['GUID', extra.GUID], ['BEZWAAR', BEZWAAR]]);
+  assert.equal(res.status, 200);
+  assert.doesNotMatch(await res.text(), /ingetrokken/);
+  assert.deepEqual(updates().map((v) => v.body), [{ GUID: extra.GUID, BETWIST: true, BEZWAAR }]);
+  assert.equal(basis.BETWIST, true);
+
+  // intrekken: alleen de regel die niet gefactureerd is
+  res = await indienen([['LID_GUID', DIRK.GUID], ['DATUM', DATUM], ['ACTIE', 'intrekken']]);
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /1 regel is ingetrokken/);
+  assert.deepEqual(updates().slice(1).map((v) => v.body), [{ GUID: extra.GUID, BETWIST: false, BEZWAAR: null }]);
+  assert.equal(basis.BETWIST, true);
+  assert.equal(basis.BEZWAAR, 'oud bezwaar');
+
+  // nog een keer intrekken: alleen de gefactureerde regel is nog betwist
+  res = await indienen([['LID_GUID', DIRK.GUID], ['DATUM', DATUM], ['ACTIE', 'intrekken']]);
+  assert.equal(res.status, 409);
+  assert.match(await res.text(), /kan niet meer ingetrokken worden/);
 });
 
 test('HTTP listener: /Health blijft werken, bezwaar op het pad van BEZWAAR_URL, onbekend pad 404, andere methode 405', async () => {
