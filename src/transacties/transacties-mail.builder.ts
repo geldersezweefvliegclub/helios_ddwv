@@ -16,7 +16,8 @@ const STYLE_RECHTS = 'style="border:1px solid #333; padding:6px 8px; text-align:
 @Injectable()
 export class TransactiesMailBuilder {
   // linkBezwaar: de link waarmee het lid bezwaar maakt tegen de kosten, zie bezwaarLink()
-  buildLidMail(voornaam: string, datumString: string, regels: TransactieRegel[], linkBezwaar: string): string {
+  // bezwaarTot: tot wanneer dat kan (het moment van factureren), zie factuurMoment()
+  buildLidMail(voornaam: string, datumString: string, regels: TransactieRegel[], linkBezwaar: string, bezwaarTot: string): string {
     const totaal = regels.reduce((som, regel) => som + regel.bedrag, 0);
     // TRANSACTIE_REGELS is HTML die we hier maken (met ge-escapete waarden); {STYLE} in de regels wordt daarna vervangen
     return renderTemplate(loadTemplate('ddwv-transacties.html'), {
@@ -24,6 +25,7 @@ export class TransactiesMailBuilder {
       DATUM: datumString,
       TOTAAL: formatBedrag(totaal),
       LINK_BEZWAAR: linkBezwaar,
+      BEZWAAR_TOT: bezwaarTot,
       TRANSACTIE_REGELS: this.buildRows(regels),
       STYLE: STYLE,
       STYLE_RECHTS: STYLE_RECHTS,

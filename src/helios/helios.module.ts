@@ -9,6 +9,7 @@ import { DaginfoService } from './services/daginfo.service';
 import { TransactiesService } from './services/transacties.service';
 import { StartlijstService } from './services/startlijst.service';
 import { TypesService } from './services/types.service';
+import { FacturenService } from './services/facturen.service';
 import { GoogleModule } from '../google/google.module';
 
 @Module({
@@ -23,7 +24,8 @@ import { GoogleModule } from '../google/google.module';
     DaginfoService,
     TransactiesService,
     StartlijstService,
-    TypesService
+    TypesService,
+    FacturenService
   ],
   exports: [
     APIService,
@@ -35,7 +37,8 @@ import { GoogleModule } from '../google/google.module';
     DaginfoService,
     TransactiesService,
     StartlijstService,
-    TypesService
+    TypesService,
+    FacturenService
   ]
 })
 export class HeliosModule {}

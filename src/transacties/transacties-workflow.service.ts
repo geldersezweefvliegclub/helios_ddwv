@@ -12,6 +12,7 @@ import { buildErrorMail } from '../common/error-mail.builder';
 import { toDutchDisplay } from '../common/date.util';
 import { LedenService } from '../helios/services/leden.service';
 import { lidEmail } from '../helios/lid-email';
+import { factuurMoment, momentTekst } from '../facturen/factuur-moment';
 import { bezwaarLink, bezwaarUrl, TransactiesMailBuilder } from './transacties-mail.builder';
 
 const VELD_ID_TERLET = 901;
@@ -141,6 +142,7 @@ export class TransactiesWorkflowService {
     }
 
     const datumString = toDutchDisplay(new Date(`${datum}T12:00:00`));
+    const bezwaarTot = momentTekst(factuurMoment(new Date()));
     const leden = await this.ledenService.getLedenPerId();
     const mislukt: string[] = [];
     for (const [lidId, lidTransacties] of perLid) {
@@ -162,7 +164,7 @@ export class TransactiesWorkflowService {
         eenheden: transactie.EENHEDEN,
         bedrag: Number(transactie.BEDRAG),
       }));
-      const html = this.mailBuilder.buildLidMail(lid.VOORNAAM || lid.NAAM || 'lid', datumString, regels, bezwaarLink(lid.GUID ?? '', datum));
+      const html = this.mailBuilder.buildLidMail(lid.VOORNAAM || lid.NAAM || 'lid', datumString, regels, bezwaarLink(lid.GUID ?? '', datum), bezwaarTot);
       try {
         await this.googleService.sendHtmlEmail({ from: ddwvAfzender(), to, leden: [ontvanger], subject: `DDWV kosten vliegdag ${datumString}`, html });
         this.logger.log(`Transactie mail verstuurd naar ${to}`);

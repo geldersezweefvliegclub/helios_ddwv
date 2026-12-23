@@ -20,6 +20,7 @@ import { GoogleService } from '../src/google/google.service';
 import { TransactiesWorkflowService } from '../src/transacties/transacties-workflow.service';
 import { TransactiesVergelijkService, vergelijkingRapport } from '../src/transacties/transacties-vergelijk.service';
 import { LedenService } from '../src/helios/services/leden.service';
+import { factuurMoment, momentTekst } from '../src/facturen/factuur-moment';
 import { TransactiesMailBuilder } from '../src/transacties/transacties-mail.builder';
 
 Logger.overrideLogger(false);
@@ -273,7 +274,8 @@ test('na het boeken: ieder lid één mail van de DDWV coördinator met zijn tran
   assert.match(html, /Totaal<\/th>\s*<th [^>]*>€ 48,50<\/th>/);
   assert.doesNotMatch(html, /\{(STYLE|STYLE_RECHTS|TRANSACTIE_REGELS|TOTAAL|VOORNAAM|DATUM)\}/);
   assert.match(html, /href="https:\/\/helios\.example\.org\/bezwaar\?bron=mail&amp;LID_GUID=11111111-2222-3333-4444-555555555555&amp;DATUM=2026-06-17"/);
-  assert.doesNotMatch(html, /\{LINK_BEZWAAR\}/);
+  assert.doesNotMatch(html, /\{(LINK_BEZWAAR|BEZWAAR_TOT)\}/);
+  assert.ok(html.includes(`Je kunt bezwaar maken tot <b>${momentTekst(factuurMoment(new Date()))}</b>.`));
   assert.match(verstuurd[1].html, /Totaal<\/th>\s*<th [^>]*>€ 21,00<\/th>/);
   assert.equal(foutmails().length, 0);
 });

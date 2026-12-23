@@ -156,6 +156,11 @@ export class APIService {
     return this.requestJson<T>('POST', endpoint, JSON.stringify(body), params, this.jsonHeaders());
   }
 
+  // POST naar een endpoint dat geen inhoud teruggeeft (bv. 202), dan is er geen JSON om te lezen
+  async postZonderAntwoord(endpoint: string, body: unknown): Promise<void> {
+    await this.request('POST', endpoint, JSON.stringify(body), undefined, this.jsonHeaders());
+  }
+
   async put<T>(endpoint: string, body: unknown, params?: KeyValueArray): Promise<T> {
     return this.requestJson<T>('PUT', endpoint, JSON.stringify(body), params, this.jsonHeaders());
   }

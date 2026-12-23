@@ -7,6 +7,7 @@ export interface TransactieRecord {
   GUID?: string;
   LID_ID?: number;
   TYPE_ID?: number;
+  DATUM?: string;         // tijdstip van boeken (ISO)
   VLIEGDAG?: string | null;
   DDWV?: boolean;
   EENHEDEN?: number | null;
@@ -37,6 +38,9 @@ export interface TransactieNieuw {
   OMSCHRIJVING: string;
 }
 
+// Transacties/GetObjects geeft zonder MAX hoogstens 5000 records, een DDWV seizoen kan er meer hebben
+const PAGINA = 5000;
+
 @Injectable()
 export class TransactiesService {
   constructor(private readonly apiService: APIService) {}
@@ -47,6 +51,24 @@ export class TransactiesService {
       VLIEGDAG: vliegdag
     });
     return response.dataset ?? [];
+  }
+
+  // alle (niet verwijderde) transacties die vanaf deze dag geboekt zijn (BEGIN_DATUM filtert op DATUM, niet op VLIEGDAG)
+  async getTransactiesVanaf(datum: string): Promise<TransactieRecord[]> {
+    const alle: TransactieRecord[] = [];
+    while (true) {
+      const response = await this.apiService.get<HeliosDatasetResponse<TransactieRecord>>('Transacties/GetObjects', {
+        BEGIN_DATUM: datum,
+        SORT: 'ID',
+        MAX: PAGINA,
+        START: alle.length
+      });
+      const pagina = response.dataset ?? [];
+      alle.push(...pagina);
+      if (pagina.length < PAGINA) {
+        return alle;
+      }
+    }
   }
 
   // de (niet verwijderde) transacties van één lid op een vliegdag

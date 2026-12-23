@@ -9,6 +9,7 @@ import { HeliosModule } from './helios/helios.module';
 import { MqttModule } from './mqtt/mqtt.module';
 import { GoogleModule } from './google/google.module';
 import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
+import { FacturenModule } from './facturen/facturen.module';
 import { TransactiesModule } from './transacties/transacties.module';
 
 @Module({
@@ -24,6 +25,8 @@ import { TransactiesModule } from './transacties/transacties.module';
         VERZENDEN_EMAIL: Joi.string().optional(),
         CRON_DDWV_BESLISSING: Joi.string().optional(),
         CRON_TRANSACTIES: Joi.string().optional(),
+        CRON_FACTUREN: Joi.string().optional(),
+        FACTUREN_VANAF: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).optional(),
         CRON_TIMEZONE: Joi.string().optional(),
         DDWV_EMAIL: Joi.string().email().optional(),
         BEZWAAR_URL: Joi.string().uri().required(),
@@ -44,6 +47,7 @@ import { TransactiesModule } from './transacties/transacties.module';
     GoogleModule,
     DdwvBeslissingModule,
     TransactiesModule,
+    FacturenModule,
     BezwaarModule
   ]
 })

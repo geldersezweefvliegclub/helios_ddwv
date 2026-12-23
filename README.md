@@ -93,10 +93,34 @@ that are not a DDWV day in the roster (e.g. 31 March, or a day in October) are s
    (description, units, amount) and the total. E-mail address and first name come from `Leden/GetObjects`. No
    e-mail address: no mail. A member that is not found or a mail that cannot be sent does not stop the others; at the
    end one error mail to `DDWV_ERROR_EMAIL` lists them. The mail links to `BEZWAAR_URL?LID_GUID=<guid of the
-   member>&DATUM=<yyyy-MM-dd>` to object to the costs; without `BEZWAAR_URL` the workflow stops before booking.
+   member>&DATUM=<yyyy-MM-dd>` to object to the costs; without `BEZWAAR_URL` the workflow stops before booking. The mail
+   states until when that is possible: the moment of invoicing (`src/facturen/factuur-moment.ts`, follows
+   `CRON_FACTUREN`).
 
 Compared with Helios PHP there is no strippen settlement (`TEGOED` is no longer used) and no coulance korting
 (already switched off in PHP).
+
+### DDWV facturen (`src/facturen/`)
+
+Every day at 17:00 (`CRON_FACTUREN`, all year) the DDWV transactions are invoiced in e-Boekhouden, from **3 days after
+the transaction mail**: fly on Monday, mail on Tuesday 23:45, invoice on Friday 17:00. It does the same as the button
+*Uploaden* in Pegasus (`POST Facturen/UploadTransactieFactuur {LID_GUID, DATUM}`, one call per member per flying day),
+but for every flying day that is still open, not only one:
+
+1. Reads all transactions booked since `FACTUREN_VANAF` (`Transacties/GetObjects?BEGIN_DATUM=`, in pages of 5000).
+2. Selects per member and flying day (`bepaalTeFactureren`): a DDWV day on or after `FACTUREN_VANAF`, booked (`DATUM` of
+   the oldest tariff transaction, the day of the mail) at least 3 days ago, with at least one transaction that has an
+   amount, has no `EXT_REF` and is not disputed (`BETWIST`).
+3. Uploads them, oldest day first. Helios.js puts the invoice on MQTT, helios-sync creates it in e-Boekhouden and writes
+   the invoice number to `EXT_REF`.
+
+A disputed transaction is not invoiced; the other transactions of that member are. Once the DDWV administrator has
+resolved the dispute (`BETWIST` off), the next run invoices it, however old the day is, as a separate invoice. An upload
+that failed or was not processed by helios-sync still has no `EXT_REF` and is sent again the next day; helios-sync
+recognises an invoice that already exists. After 3 failures in a row the run stops. A member that is not found gives an
+error mail to `DDWV_ERROR_EMAIL`.
+
+`FACTUREN_VANAF` (default `2027-01-01`) prevents old transactions without an invoice number from being invoiced.
 
 ### Transacties for another date, and comparing
 
@@ -124,7 +148,8 @@ below are added for lidtype Systeem account by the Helios.js migration `20261210
 `Daginfo.UpdateObject`, `Diensten.GetObjects`, `Leden.GetObjects`, and for the transactions also `Startlijst.GetObjects`
 and `Types.GetObjects` (already granted to lidtype Systeem account), `Transacties.GetObjects` and
 `Transacties.AddObject` (added for lidtype Systeem account by the Helios.js migration
-`20261217120000_systeem_account_transacties`).
+`20261217120000_systeem_account_transacties`). Invoicing needs `Facturen.UploadTransactieFactuur`
+(Helios.js migration `20261223120000_systeem_account_uploadtransactiefactuur`).
 
 ## Project structure
 
@@ -137,6 +162,7 @@ This project intentionally follows the same structure style as the uploaded refe
 - `src/common/`
 - `src/ddwv_beslissing/`
 - `src/transacties/`
+- `src/facturen/`
 
 ## Configuration
 
@@ -161,6 +187,8 @@ Optional environment variables:
 - `VERZENDEN_EMAIL` (`false` disables sending and logs instead)
 - `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
 - `CRON_TRANSACTIES` (default: `45 23 * 4-10 2-6`: 23:45, Tuesday to Saturday, April to October; books yesterday)
+- `CRON_FACTUREN` (default: `0 17 * * *`: every day 17:00)
+- `FACTUREN_VANAF` flying days before this date (`yyyy-MM-dd`) are never invoiced automatically (default: `2027-01-01`)
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)
 - `DDWV_EMAIL` sender of all mail to members (decision, crew, transactions): the DDWV coordinator (default:
   `ddwv@gezc.org`); it must be a "send mail as" address of `GOOGLE_ADMIN_EMAIL`
@@ -215,6 +243,8 @@ Tests against a fake Helios.js api:
 - `test/transacties.test.ts`: the DDWV transacties workflow: who pays what (winch launches, club day, passengers and
   the minimum, registrations without `VOORAANMELDING`), only on a DDWV day, no double booking, missing tariff. The fake
   api checks the body of `Transacties/SaveObject` like `CreateOperTransactieDto` (`BEDRAG` a decimal string).
+- `test/facturen.test.ts`: invoicing: 3 days after the mail, disputed and resolved transactions, older days, paging,
+  failures
 
 ## Docker
 
