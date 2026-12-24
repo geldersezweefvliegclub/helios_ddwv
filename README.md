@@ -177,7 +177,7 @@ Required environment variables:
 - `HELIOS_URL` url of the Helios.js api
 - `HELIOS_USERNAME`, `HELIOS_PASSWORD` account of this integration in Helios.js (lidtype Systeem account)
 - `GOOGLE_CREDENTIALS_PATH` path to the Google service account JSON key; a missing or invalid key stops the
-  application at startup (unless `VERZENDEN_EMAIL=false`)
+  application at startup (outside production: a warning)
 - `GOOGLE_ADMIN_EMAIL` account on whose behalf the e-mail is sent
 - `BEZWAAR_URL` base url of the objection link in the transaction mail (`LID_GUID` and `DATUM` are added as query
   parameters)
@@ -187,7 +187,10 @@ Optional environment variables:
 - `GOOGLE_DOMAIN` domain of the Google Workspace address of a member (`GMAIL`), default `gezc.org`
 - `CRON_AFLEVERING` search for bounces (default: `*/10 * * * *`)
 - `TEMPLATE_PATH` folder with the HTML templates and `gezc-logo.png` (default: `./templates`)
-- `VERZENDEN_EMAIL` (`false` disables sending and logs instead)
+- `NODE_ENV`: e-mail is only sent with `production` or `productie`; otherwise each mail is saved as an HTML
+  file in `MAIL_LOG_DIR`. The Docker image sets `production`; outside the image (e.g. `npm run transacties`) set it yourself
+- `MAIL_LOG_DIR` folder for the unsent mails as HTML files (default: `./mail-log/`,
+  created if missing); the log line contains a link to the file
 - `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
 - `CRON_TRANSACTIES` (default: `45 23 * 4-10 2-6`: 23:45, Tuesday to Saturday, April to October; books yesterday)
 - `CRON_FACTUREN` (default: `0 17 * * *`: every day 17:00)

@@ -91,7 +91,7 @@ before(() => {
   fs.writeFileSync(path.join(map, 'sleutel.json'), JSON.stringify({ client_email: 'sa@example.org', private_key: 'x' }));
   process.env.GOOGLE_CREDENTIALS_PATH = path.join(map, 'sleutel.json');
   process.env.GOOGLE_ADMIN_EMAIL = 'helios@example.org';
-  delete process.env.VERZENDEN_EMAIL;
+  process.env.NODE_ENV = 'production';   // alleen dan wordt er verstuurd
 });
 
 after(() => fs.rmSync(map, { recursive: true, force: true }));

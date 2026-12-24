@@ -22,7 +22,8 @@ import { TransactiesModule } from './transacties/transacties.module';
         HELIOS_PASSWORD: Joi.string().required(),
         GOOGLE_CREDENTIALS_PATH: Joi.string().required(),
         GOOGLE_ADMIN_EMAIL: Joi.string().email().required(),
-        VERZENDEN_EMAIL: Joi.string().optional(),
+        NODE_ENV: Joi.string().optional().allow(''),   // alleen production of productie verstuurt e-mail
+        MAIL_LOG_DIR: Joi.string().optional().allow(''),   // niet verstuurde mails als HTML, standaard ./mail-log/
         CRON_DDWV_BESLISSING: Joi.string().optional(),
         CRON_TRANSACTIES: Joi.string().optional(),
         CRON_FACTUREN: Joi.string().optional(),

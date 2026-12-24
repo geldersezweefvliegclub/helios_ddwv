@@ -19,3 +19,6 @@ test
 helios.account.json
 google-sa-*.json
 google-credentials.json
+
+# niet verstuurde mails (MAIL_LOG_DIR), kunnen gegevens van leden bevatten
+mail-log

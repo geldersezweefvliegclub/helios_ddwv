@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
+import { isProductie } from '../common/omgeving';
 import { GoogleService } from './google.service';
 import { VerzondenMail, VerzondenRegister } from './verzonden.register';
 
@@ -37,7 +38,7 @@ export class AfleveringService {
   })
   async handleCron(): Promise<void> {
     // niets te controleren: er wordt niets verstuurd of er zijn geen mails aan leden verstuurd
-    if (this.uitgeschakeld || process.env.VERZENDEN_EMAIL === 'false' || this.verzondenRegister.aantal === 0) {
+    if (this.uitgeschakeld || !isProductie() || this.verzondenRegister.aantal === 0) {
       return;
     }
 

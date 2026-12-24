@@ -12,3 +12,6 @@ google-credentials.json
 /google-sa-helios2email.json
 /.idea/
 *.tsbuildinfo
+
+# niet verstuurde mails (MAIL_LOG_DIR), kunnen gegevens van leden bevatten
+/mail-log/

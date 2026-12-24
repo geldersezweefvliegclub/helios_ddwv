@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { gmail_v1, google } from 'googleapis';
 import { JWT } from 'google-auth-library';
 import * as fs from 'node:fs';
+import { escapeHtml } from '../common/html.util';
+import { bewaarMail, isProductie, omgevingMelding } from '../common/omgeving';
 import { LidEmail } from '../helios/lid-email';
 import { VerzondenRegister } from './verzonden.register';
 
@@ -22,9 +24,10 @@ export class GoogleService {
   private readonly credentials: any;
 
   // De sleutel van het Google service account wordt bij het opstarten gelezen. Ontbreekt het bestand of is het geen
-  // geldige sleutel, dan start helios_ddwv niet (in plaats van pas om 21:00 bij iedere mail te falen). Alleen met
-  // VERZENDEN_EMAIL=false (niets versturen, ontwikkeling) is een ontbrekende sleutel een waarschuwing.
+  // geldige sleutel, dan start helios_ddwv niet (in plaats van pas om 21:00 bij iedere mail te falen). Buiten
+  // productie (er wordt niets verstuurd) is een ontbrekende sleutel een waarschuwing.
   constructor(private readonly verzondenRegister: VerzondenRegister) {
+    this.logger.log(omgevingMelding());
     const path = process.env.GOOGLE_CREDENTIALS_PATH;
     try {
       if (!path) {
@@ -44,10 +47,10 @@ export class GoogleService {
       }
       this.credentials = credentials;
     } catch (error: any) {
-      if (process.env.VERZENDEN_EMAIL !== 'false') {
+      if (isProductie()) {
         throw error;
       }
-      this.logger.warn(`${error?.message ?? error}; VERZENDEN_EMAIL=false, er wordt geen e-mail verstuurd`);
+      this.logger.warn(`${error?.message ?? error}; geen productie, er wordt geen e-mail verstuurd`);
     }
   }
 
@@ -76,8 +79,8 @@ export class GoogleService {
   }
 
   async sendEmail(to: string, subject: string, body: string): Promise<void> {
-    if (process.env.VERZENDEN_EMAIL === 'false') {
-      this.logger.log(`Email sending disabled. Would send to: ${to}`);
+    if (!isProductie()) {
+      this.logger.log(bewaarMail({ from: process.env.GOOGLE_ADMIN_EMAIL, to, subject, html: `<pre>${escapeHtml(body)}</pre>` }));
       return;
     }
 
@@ -99,8 +102,8 @@ export class GoogleService {
   }
 
   async sendHtmlEmail(mail: HtmlMail): Promise<void> {
-    if (process.env.VERZENDEN_EMAIL === 'false') {
-      this.logger.log(`Email sending disabled. Would send to: to=${mail.to}, cc=${mail.cc}, bcc=${mail.bcc}`);
+    if (!isProductie()) {
+      this.logger.log(bewaarMail({ ...mail, from: mail.from ?? process.env.GOOGLE_ADMIN_EMAIL }));
       return;
     }
 
