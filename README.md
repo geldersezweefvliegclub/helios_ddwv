@@ -272,3 +272,12 @@ Set these repository secrets:
 
 The image is pushed as `<DOCKERHUB_USERNAME>/helios_ddwv:latest` (linux/amd64 and linux/arm64). Until
 December 2026 the application and image were called `ddwv_beslissing`.
+
+## Starting cron jobs by hand
+
+```bash
+docker exec helios_ddwv cron list                               # all jobs
+docker exec helios_ddwv cron run transacties --datum 2026-06-17
+```
+
+Locally, while the application is running: `npm run cron -- list`. The job runs as if it is `--datum` (default today), so `transacties` books the day before. It uses a Unix socket inside the container, no port (`src/cron`). For a new job use `@Cronjob` instead of `@Cron` and add it to the manual (4.7).

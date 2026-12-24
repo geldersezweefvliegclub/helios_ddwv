@@ -8,6 +8,7 @@ import * as Joi from 'joi';
 import { HeliosModule } from './helios/helios.module';
 import { MqttModule } from './mqtt/mqtt.module';
 import { GoogleModule } from './google/google.module';
+import { CronModule } from './cron/cron.module';
 import { DdwvBeslissingModule } from './ddwv_beslissing/ddwv-beslissing.module';
 import { FacturenModule } from './facturen/facturen.module';
 import { TransactiesModule } from './transacties/transacties.module';
@@ -43,6 +44,7 @@ import { TransactiesModule } from './transacties/transacties.module';
     ScheduleModule.forRoot(),
     EventEmitterModule.forRoot(),
     HttpModule,                  // routes op PORT naast GET /Health (zoals /bezwaar)
+    CronModule,                  // cron jobs met de hand starten: cron run <naam>
     MqttModule,                  // heartbeat op MQTT en GET /Health
     HeliosModule,
     GoogleModule,

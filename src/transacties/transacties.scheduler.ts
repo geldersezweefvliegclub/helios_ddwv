@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { Cronjob } from '../cron/cronjob';
 import { TransactiesWorkflowService } from './transacties-workflow.service';
 import { toYmd, yesterday } from '../common/date.util';
 
@@ -16,14 +16,17 @@ export class TransactiesScheduler {
     this.logger.log(`Cron expression: ${process.env.CRON_TRANSACTIES || CRON_TRANSACTIES_STANDAARD}`);
   }
 
-  @Cron(process.env.CRON_TRANSACTIES || CRON_TRANSACTIES_STANDAARD, {
-    timeZone: process.env.CRON_TIMEZONE || 'Europe/Amsterdam'
-  })
-  async handleCron(): Promise<void> {
+  @Cronjob({
+    naam: 'transacties',
+    schema: process.env.CRON_TRANSACTIES || CRON_TRANSACTIES_STANDAARD,
+    omschrijving: 'DDWV transacties boeken, met mail aan de leden',
+    datum: 'de dag na de vliegdag'
+  }, process.env.CRON_TIMEZONE || 'Europe/Amsterdam')
+  async handleCron(datum = new Date()): Promise<void> {
     this.logger.log('Aanroepen DDWV transacties cron');
     try {
       // de transacties van gisteren
-      await this.workflow.run(toYmd(yesterday()));
+      await this.workflow.run(toYmd(yesterday(datum)));
     } catch (error: any) {
       // een mislukte aanroep van Helios.js is al gelogd en gemaild door de APIService
       this.logger.error(`DDWV transacties workflow gestopt: ${error?.message ?? error}`, error?.stack);

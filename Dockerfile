@@ -16,6 +16,9 @@ COPY . .
 # Build the project
 RUN npm run build
 
+# cron jobs met de hand starten: docker exec <container> cron list (src/cron/cron.cli.ts)
+RUN printf '#!/bin/sh\nexec node /usr/src/app/dist/cron/cron.cli.js "$@"\n' > /usr/local/bin/cron && chmod +x /usr/local/bin/cron
+
 # Productie: alleen dan wordt er e-mail verstuurd (src/common/omgeving.ts). Pas na de build, anders slaat npm ci de
 # devDependencies over
 ENV NODE_ENV=production

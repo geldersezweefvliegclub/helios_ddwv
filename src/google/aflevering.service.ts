@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
+import { Cronjob } from '../cron/cronjob';
 import { isProductie } from '../common/omgeving';
 import { GoogleService } from './google.service';
 import { VerzondenMail, VerzondenRegister } from './verzonden.register';
@@ -33,9 +33,11 @@ export class AfleveringService {
     this.logger.log(`${AfleveringService.name}: Cron expressie: ${CRON_EXPRESSION}`);
   }
 
-  @Cron(CRON_EXPRESSION, {
-    timeZone: process.env.CRON_TIMEZONE || 'Europe/Amsterdam'
-  })
+  @Cronjob({
+    naam: 'bounces',
+    schema: CRON_EXPRESSION,
+    omschrijving: 'Niet afgeleverde mail opnieuw versturen naar het andere adres van het lid'
+  }, process.env.CRON_TIMEZONE || 'Europe/Amsterdam')
   async handleCron(): Promise<void> {
     // niets te controleren: er wordt niets verstuurd of er zijn geen mails aan leden verstuurd
     if (this.uitgeschakeld || !isProductie() || this.verzondenRegister.aantal === 0) {
