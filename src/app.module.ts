@@ -20,7 +20,7 @@ import { TransactiesModule } from './transacties/transacties.module';
       validationSchema: Joi.object({
         HELIOS_URL: Joi.string().uri().required(),
         HELIOS_USERNAME: Joi.string().required(),
-        HELIOS_PASSWORD: Joi.string().required(),
+        HELIOS_SLEUTEL_PATH: Joi.string().required(),
         GOOGLE_CREDENTIALS_PATH: Joi.string().required(),
         GOOGLE_ADMIN_EMAIL: Joi.string().email().required(),
         NODE_ENV: Joi.string().optional().allow(''),   // alleen production of productie verstuurt e-mail

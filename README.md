@@ -175,7 +175,8 @@ All configuration comes from environment variables, read from `.env` (copy `.env
 Required environment variables:
 
 - `HELIOS_URL` url of the Helios.js api
-- `HELIOS_USERNAME`, `HELIOS_PASSWORD` account of this integration in Helios.js (lidtype Systeem account)
+- `HELIOS_USERNAME` account of this integration in Helios.js (lidtype Systeem account)
+- `HELIOS_SLEUTEL_PATH` path to the private key (PEM) of that account
 - `GOOGLE_CREDENTIALS_PATH` path to the Google service account JSON key; a missing or invalid key stops the
   application at startup (outside production: a warning)
 - `GOOGLE_ADMIN_EMAIL` account on whose behalf the e-mail is sent
@@ -213,11 +214,13 @@ subscribe to Helios.js messages. `GET /Health` on `PORT` returns the latest hear
 
 ## Inloggen bij Helios.js
 
-helios_ddwv blijft ingelogd bij Helios.js, net als de starttoren (Pegasus). De eerste workflow logt in met
-`HELIOS_USERNAME` en `HELIOS_PASSWORD` (Login/Login); volgende workflows hergebruiken die sessie. Iedere 10 minuten
-wordt het access token vernieuwd met het refresh token (Login/refresh). Krijgt een aanroep toch een 401, dan wordt
-het token vernieuwd en de aanroep opnieuw verstuurd; alleen als vernieuwen niet lukt wordt opnieuw ingelogd. Een zo
-opgeloste 401 geeft geen foutmail naar `DDWV_ERROR_EMAIL`, een mislukte login wel.
+helios_ddwv logt bij Helios.js in met een privésleutel, niet met een wachtwoord: het ondertekent een verklaring van een minuut
+en krijgt daarvoor een access token van 15 minuten (`Login/Systeem`). Iedere 10 minuten wordt opnieuw ingelogd. Krijgt een
+aanroep toch een 401, dan wordt opnieuw ingelogd en de aanroep één keer herhaald. Een zo opgeloste 401
+geeft geen foutmail naar `DDWV_ERROR_EMAIL`, een mislukte login wel.
+
+De sleutel maak je op de server van Helios.js (handleiding 10.0): `docker exec helios sleutel maak <inlognaam> >
+helios-sleutel.pem`. Zet de plek van het bestand in `HELIOS_SLEUTEL_PATH`; het hoort niet in git.
 
 ## Run locally
 

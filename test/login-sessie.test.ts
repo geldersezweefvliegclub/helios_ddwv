@@ -1,5 +1,5 @@
 // Test van het ingelogd blijven bij Helios.js tegen een nep Helios.js api:
-// inloggen → 401 → refresh → opnieuw proberen, refresh geweigerd → opnieuw inloggen, en workflows die de sessie
+// inloggen met de sleutel (Login/Systeem), 401 → opnieuw inloggen → opnieuw proberen, en workflows die de sessie
 // hergebruiken. Een opgeloste 401 mag geen foutmail opleveren.
 import { test, before, after, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
@@ -11,19 +11,16 @@ import { APIService } from '../src/helios/services/api.service';
 import { LoginService } from '../src/helios/services/login.service';
 import { GoogleService } from '../src/google/google.service';
 import { gezondheidProbleem } from '../src/mqtt/gezondheid';
+import { maakTestSleutel } from './nep-sleutel';
 
 Logger.overrideLogger(false);
 
 // toestand van de nep Helios.js api
 const nep = {
   logins: 0,
-  refreshes: 0,
   teller: 0,
   geldigeTokens: new Set<string>(),
-  geldigeRefresh: new Set<string>(),
-  weigerRefresh: false,
   verzoeken: [] as string[],
-  loginQueries: [] as string[],
 };
 
 // verstuurde foutmails (nep GoogleService)
@@ -35,32 +32,22 @@ const nepGoogle = {
 function nieuweTokens(res: ServerResponse): void {
   nep.teller++;
   const access = `access-${nep.teller}`;
-  const refresh = `refresh-${nep.teller}`;
   nep.geldigeTokens.add(access);
-  nep.geldigeRefresh.add(refresh);
-  res.setHeader('Set-Cookie', [`Refresh=${refresh}; Path=/; HttpOnly; SameSite=Strict`]);
   res.setHeader('Content-Type', 'application/json');
   res.end(JSON.stringify({ Authentication: { AccessToken: access, ExpiresInMs: 3600000 } }));
 }
 
-function behandel(req: IncomingMessage, res: ServerResponse): void {
+async function behandel(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url!, 'http://x');
   const pad = url.pathname;
   nep.verzoeken.push(`${req.method} ${pad}`);
   const auth = req.headers.authorization ?? '';
 
-  if (req.method === 'GET' && pad === '/api/Login/Login') {
-    nep.loginQueries.push(url.search);
-    const verwacht = `Basic ${Buffer.from('koppeling:geheim').toString('base64')}`;
-    if (auth !== verwacht) { res.statusCode = 401; return void res.end(); }
+  if (req.method === 'POST' && pad === '/api/Login/Systeem') {
+    let body = '';
+    for await (const deel of req) body += deel;
+    if (auth || !sleutel.geldig(body)) { res.statusCode = 401; return void res.end(); }
     nep.logins++;
-    return nieuweTokens(res);
-  }
-  if (req.method === 'POST' && pad === '/api/Login/refresh') {
-    nep.refreshes++;
-    const cookie = /(?:^|;\s*)Refresh=([^;]+)/.exec(req.headers.cookie ?? '')?.[1];
-    if (nep.weigerRefresh || !cookie || !nep.geldigeRefresh.has(cookie)) { res.statusCode = 401; return void res.end(); }
-    nep.geldigeRefresh.delete(cookie);
     return nieuweTokens(res);
   }
   // overige endpoints vereisen een geldig bearer token
@@ -70,26 +57,29 @@ function behandel(req: IncomingMessage, res: ServerResponse): void {
   res.end(JSON.stringify({ totaal: 1, dataset: [{ ID: 1 }] }));
 }
 
+const sleutel = maakTestSleutel();
 let server: Server;
 let api: APIService;
 let login: LoginService;
 
 before(async () => {
-  server = createServer(behandel);
+  server = createServer((req, res) => void behandel(req, res));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   process.env.HELIOS_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   process.env.HELIOS_USERNAME = 'koppeling';
-  process.env.HELIOS_PASSWORD = 'geheim';
+  process.env.HELIOS_SLEUTEL_PATH = sleutel.pad;
   process.env.DDWV_ERROR_EMAIL = 'ict@example.org';
   process.env.TEMPLATE_PATH = path.join(__dirname, '..', 'templates');
 });
 
-after(() => new Promise<void>((r) => server.close(() => r())));
+after(async () => {
+  await new Promise<void>((r) => server.close(() => r()));
+  sleutel.opruimen();
+});
 
 beforeEach(() => {
-  Object.assign(nep, { logins: 0, refreshes: 0, weigerRefresh: false, verzoeken: [], loginQueries: [] });
+  Object.assign(nep, { logins: 0, verzoeken: [] });
   nep.geldigeTokens.clear();
-  nep.geldigeRefresh.clear();
   foutmails = [];
   api = new APIService(nepGoogle);
   login = new LoginService(api);
@@ -97,9 +87,8 @@ beforeEach(() => {
 
 const haalAanmeldingen = () => api.get<{ dataset: unknown[] }>('AanwezigLeden/GetObjects', { BEGIN_DATUM: '2026-12-11' });
 
-test('login gebruikt Authentication.AccessToken en stuurt geen token parameter', async () => {
+test('login met een verklaring, gebruikt Authentication.AccessToken', async () => {
   assert.equal(await login.login(), true);
-  assert.deepEqual(nep.loginQueries, ['']);
   const data = await haalAanmeldingen();   // werkt alleen met het bearer token uit Authentication.AccessToken
   assert.equal(data.dataset.length, 1);
   assert.equal(foutmails.length, 0);
@@ -119,68 +108,45 @@ test('gelijktijdige aanroepen delen één login', async () => {
   assert.equal(nep.logins, 1);
 });
 
-test('401 → refresh → request opnieuw versturen, zonder foutmail', async () => {
+test('401 → opnieuw inloggen → request opnieuw versturen, zonder foutmail', async () => {
   await login.login();
   nep.geldigeTokens.clear();   // access token verlopen
   const data = await haalAanmeldingen();
   assert.equal(data.dataset.length, 1);
-  assert.equal(nep.refreshes, 1);
-  assert.equal(nep.logins, 1);
+  assert.equal(nep.logins, 2);
   assert.deepEqual(nep.verzoeken.slice(-3),
-    ['GET /api/AanwezigLeden/GetObjects', 'POST /api/Login/refresh', 'GET /api/AanwezigLeden/GetObjects']);
+    ['GET /api/AanwezigLeden/GetObjects', 'POST /api/Login/Systeem', 'GET /api/AanwezigLeden/GetObjects']);
   assert.equal(foutmails.length, 0);
 });
 
-test('401 bij PUT → refresh → opnieuw versturen', async () => {
+test('401 bij PUT → opnieuw inloggen → opnieuw versturen', async () => {
   await login.login();
   nep.geldigeTokens.clear();
   await api.put('Rooster/SaveObject', { GUID: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', DDWV: true });
-  assert.equal(nep.refreshes, 1);
-  assert.deepEqual(nep.verzoeken.slice(-3), ['PUT /api/Rooster/SaveObject', 'POST /api/Login/refresh', 'PUT /api/Rooster/SaveObject']);
+  assert.deepEqual(nep.verzoeken.slice(-3), ['PUT /api/Rooster/SaveObject', 'POST /api/Login/Systeem', 'PUT /api/Rooster/SaveObject']);
   assert.equal(foutmails.length, 0);
+  assert.equal(nep.logins, 2);
 });
 
-test('gelijktijdige 401s delen één refresh', async () => {
+test('gelijktijdige 401s delen één login', async () => {
   await login.login();
   nep.geldigeTokens.clear();
   await Promise.all([haalAanmeldingen(), haalAanmeldingen(), haalAanmeldingen()]);
-  assert.equal(nep.refreshes, 1);
-  assert.equal(nep.logins, 1);
-  assert.equal(foutmails.length, 0);
-});
-
-test('refresh geweigerd → opnieuw inloggen → request opnieuw versturen, zonder foutmail', async () => {
-  await login.login();
-  nep.geldigeTokens.clear();
-  nep.weigerRefresh = true;
-  const data = await haalAanmeldingen();
-  assert.equal(data.dataset.length, 1);
-  assert.equal(nep.refreshes, 1);
   assert.equal(nep.logins, 2);
   assert.equal(foutmails.length, 0);
 });
 
-test('vernieuwSessie vernieuwt met het refresh token, het nieuwe refresh token wordt bewaard', async () => {
+test('vernieuwSessie haalt iedere keer een nieuw access token op', async () => {
   await login.login();
   assert.equal(await login.vernieuwSessie(), true);
-  assert.equal(await login.vernieuwSessie(), true);   // het eerste refresh token is nu ongeldig
-  assert.equal(nep.refreshes, 2);
-  assert.equal(nep.logins, 1);
+  assert.equal(await login.vernieuwSessie(), true);
+  assert.equal(nep.logins, 3);
   await haalAanmeldingen();
-  assert.equal(nep.refreshes, 2);   // het nieuwe access token werkt direct
 });
 
-test('vernieuwSessie logt opnieuw in als vernieuwen geweigerd wordt', async () => {
-  await login.login();
-  nep.weigerRefresh = true;
-  assert.equal(await login.vernieuwSessie(), true);
-  assert.equal(nep.logins, 2);
-});
-
-test('vernieuwSessie zonder sessie logt in (er is nog geen refresh token)', async () => {
+test('vernieuwSessie zonder sessie logt in', async () => {
   assert.equal(await login.vernieuwSessie(), true);
   assert.equal(nep.logins, 1);
-  assert.equal(nep.refreshes, 0);
   assert.equal(login.isIngelogd(), true);
 });
 
@@ -189,7 +155,6 @@ test('bewaakSessie logt in zonder sessie en doet niets met een sessie', async ()
   assert.equal(nep.logins, 1);
   await login.bewaakSessie();
   assert.equal(nep.logins, 1);
-  assert.equal(nep.refreshes, 0);
 });
 
 test('opstarten logt in; zonder sessie is de applicatie niet gezond', async () => {
@@ -206,11 +171,11 @@ test('opstarten logt in; zonder sessie is de applicatie niet gezond', async () =
 });
 
 test('mislukte login gooit een fout en mailt, de volgende workflow probeert opnieuw', async () => {
-  process.env.HELIOS_PASSWORD = 'fout';
+  process.env.HELIOS_SLEUTEL_PATH = sleutel.anderPad;
   await assert.rejects(login.login());
   assert.equal(login.isIngelogd(), false);
   assert.equal(foutmails.length, 1);
-  process.env.HELIOS_PASSWORD = 'geheim';
+  process.env.HELIOS_SLEUTEL_PATH = sleutel.pad;
   await login.login();
   assert.equal(nep.logins, 1);
   assert.equal(login.isIngelogd(), true);

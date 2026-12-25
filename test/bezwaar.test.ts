@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import { APIService } from '../src/helios/services/api.service';
 import { LoginService } from '../src/helios/services/login.service';
+import { maakTestSleutel } from './nep-sleutel';
 import { LedenService } from '../src/helios/services/leden.service';
 import { TransactiesService } from '../src/helios/services/transacties.service';
 import { GoogleService } from '../src/google/google.service';
@@ -91,7 +92,7 @@ async function helios(req: IncomingMessage, res: ServerResponse): Promise<void> 
   let tekst = '';
   for await (const deel of req) tekst += deel;
   const body = tekst ? JSON.parse(tekst) : undefined;
-  if (endpoint === 'Login/Login') {
+  if (endpoint === 'Login/Systeem' && sleutel.geldig(tekst)) {
     res.setHeader('Content-Type', 'application/json');
     return void res.end(JSON.stringify({ Authentication: { AccessToken: 'token', ExpiresInMs: 3600000 } }));
   }
@@ -123,12 +124,15 @@ let ddwvServer: Server;
 let basis: string;
 const updates = () => nep.verzoeken.filter((v) => v.methode === 'PUT');
 
+const sleutel = maakTestSleutel();
+after(() => sleutel.opruimen());
+
 before(async () => {
   heliosServer = createServer((req, res) => void helios(req, res));
   await new Promise<void>((r) => heliosServer.listen(0, '127.0.0.1', r));
   process.env.HELIOS_URL = `http://127.0.0.1:${(heliosServer.address() as AddressInfo).port}/api`;
   process.env.HELIOS_USERNAME = 'koppeling';
-  process.env.HELIOS_PASSWORD = 'geheim';
+  process.env.HELIOS_SLEUTEL_PATH = sleutel.pad;
   process.env.DDWV_ERROR_EMAIL = FOUT_EMAIL;
   process.env.GOOGLE_ADMIN_EMAIL = ADMIN_EMAIL;
   process.env.TEMPLATE_PATH = path.join(__dirname, '..', 'templates');

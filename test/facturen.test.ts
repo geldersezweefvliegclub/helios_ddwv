@@ -9,6 +9,7 @@ import { Logger } from '@nestjs/common';
 import { CronTime } from 'cron';
 import { APIService } from '../src/helios/services/api.service';
 import { LoginService } from '../src/helios/services/login.service';
+import { maakTestSleutel } from './nep-sleutel';
 import { LedenService } from '../src/helios/services/leden.service';
 import { FacturenService } from '../src/helios/services/facturen.service';
 import { TransactieRecord, TransactiesService } from '../src/helios/services/transacties.service';
@@ -39,6 +40,9 @@ const transactie = (LID_ID: number, extra: Partial<TransactieRecord> = {}): Tran
   BEDRAG: 20, EXT_REF: null, BETWIST: false, ...extra,
 });
 
+const sleutel = maakTestSleutel();
+after(() => sleutel.opruimen());
+
 before(async () => {
   server = createServer(async (req, res) => {
     const url = new URL(req.url!, 'http://x');
@@ -47,7 +51,8 @@ before(async () => {
     const json = (data: unknown) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data)); };
     const q = url.searchParams;
     switch (url.pathname.replace('/api/', '')) {
-      case 'Login/Login':
+      case 'Login/Systeem':
+        if (!sleutel.geldig(tekst)) { res.statusCode = 401; return void res.end(); }
         return json({ Authentication: { AccessToken: 'token' } });
       case 'Leden/GetObjects':
         return json({ dataset: leden });
@@ -75,7 +80,7 @@ before(async () => {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   process.env.HELIOS_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   process.env.HELIOS_USERNAME = 'koppeling';
-  process.env.HELIOS_PASSWORD = 'geheim';
+  process.env.HELIOS_SLEUTEL_PATH = sleutel.pad;
   process.env.DDWV_ERROR_EMAIL = 'ict@example.org';
   process.env.TEMPLATE_PATH = path.join(__dirname, '..', 'templates');
   delete process.env.CRON_TIMEZONE;

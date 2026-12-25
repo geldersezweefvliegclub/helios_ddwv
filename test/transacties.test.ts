@@ -11,6 +11,7 @@ import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import { APIService } from '../src/helios/services/api.service';
 import { LoginService } from '../src/helios/services/login.service';
+import { maakTestSleutel } from './nep-sleutel';
 import { RoosterService } from '../src/helios/services/rooster.service';
 import { StartlijstService } from '../src/helios/services/startlijst.service';
 import { AanwezigLedenService } from '../src/helios/services/aanwezig-leden.service';
@@ -154,7 +155,7 @@ async function behandel(req: IncomingMessage, res: ServerResponse): Promise<void
   for await (const deel of req) tekst += deel;
   const body = tekst ? JSON.parse(tekst) : undefined;
 
-  if (endpoint === 'Login/Login') {
+  if (endpoint === 'Login/Systeem' && sleutel.geldig(tekst)) {
     res.setHeader('Content-Type', 'application/json');
     return void res.end(JSON.stringify({ Authentication: { AccessToken: 'token', ExpiresInMs: 3600000 } }));
   }
@@ -192,12 +193,15 @@ let server: Server;
 let workflow: TransactiesWorkflowService;
 let vergelijker: TransactiesVergelijkService;
 
+const sleutel = maakTestSleutel();
+after(() => sleutel.opruimen());
+
 before(async () => {
   server = createServer((req, res) => void behandel(req, res));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   process.env.HELIOS_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   process.env.HELIOS_USERNAME = 'koppeling';
-  process.env.HELIOS_PASSWORD = 'geheim';
+  process.env.HELIOS_SLEUTEL_PATH = sleutel.pad;
   process.env.DDWV_ERROR_EMAIL = FOUT_EMAIL;
   process.env.TEMPLATE_PATH = path.join(__dirname, '..', 'templates');
   process.env.BEZWAAR_URL = 'https://helios.example.org/bezwaar?bron=mail';
