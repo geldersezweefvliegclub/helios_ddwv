@@ -34,6 +34,16 @@ test('lidEmail: leeg of ongeldig voorkeursadres valt terug op het andere adres, 
   assert.equal(lidEmail({ NAAM: 'Piet', EMAIL: null, GMAIL: null }), undefined);
 });
 
+test('lidEmail: een Google account zonder licentie heeft geen mailbox en wordt nooit gebruikt', () => {
+  const lid = { NAAM: 'Piet', EMAIL: 'piet@example.org', GMAIL: 'piet.puk', GOOGLE_LICENTIE: false };
+  assert.equal(lidEmail({ ...lid, GMAIL_VOORKEUR: true })!.adres, 'piet@example.org');
+  assert.equal(lidEmail({ ...lid, GMAIL_VOORKEUR: true })!.alternatief, undefined);
+  assert.equal(lidEmail({ ...lid, GMAIL_VOORKEUR: false })!.adres, 'piet@example.org');
+  assert.equal(lidEmail({ ...lid, GMAIL_VOORKEUR: false })!.alternatief, undefined);
+  assert.equal(lidEmail({ ...lid, EMAIL: null }), undefined);
+  assert.equal(lidEmail({ ...lid, GOOGLE_LICENTIE: true, GMAIL_VOORKEUR: true })!.adres, 'piet.puk@gezc.org');
+});
+
 test('gmailAdres: GOOGLE_DOMAIN, of GMAIL is al een volledig adres', () => {
   process.env.GOOGLE_DOMAIN = 'example.net';
   try {

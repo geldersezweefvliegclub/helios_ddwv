@@ -7,13 +7,15 @@ const EMAIL_PATROON = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * De e-mail velden van een lid zoals Helios.js ze geeft. GMAIL is de gebruikersnaam van het Google Workspace
- * account (het deel vóór de @), GMAIL_VOORKEUR geeft aan of het lid de mail op dat account wil ontvangen.
+ * account (het deel vóór de @), GMAIL_VOORKEUR geeft aan of het lid de mail op dat account wil ontvangen. Een account
+ * zonder GOOGLE_LICENTIE is alleen om in te loggen en heeft geen mailbox: daar kan geen mail naartoe.
  */
 export interface LidEmailVelden {
   NAAM?: string | null;
   EMAIL?: string | null;
   GMAIL?: string | null;
   GMAIL_VOORKEUR?: boolean | null;
+  GOOGLE_LICENTIE?: boolean | null;   // ontbreekt bij een oude Helios.js, dan telt GMAIL gewoon mee
 }
 
 /**
@@ -47,7 +49,7 @@ export function gmailAdres(gmail: string | null | undefined): string | undefined
 export function lidEmail(lid: LidEmailVelden): LidEmail | undefined {
   const naam = lid.NAAM || 'onbekend lid';
   const email = lid.EMAIL?.trim() || undefined;
-  const gmail = gmailAdres(lid.GMAIL);
+  const gmail = lid.GOOGLE_LICENTIE === false ? undefined : gmailAdres(lid.GMAIL);
 
   const voorkeurGmail = lid.GMAIL_VOORKEUR === true;
   const voorkeur = { veld: voorkeurGmail ? 'GMAIL' : 'EMAIL', adres: voorkeurGmail ? gmail : email };
@@ -60,7 +62,7 @@ export function lidEmail(lid: LidEmailVelden): LidEmail | undefined {
     logger.warn(`${naam}: ongeldig e-mailadres in ${voorkeur.veld} (${voorkeur.adres})` +
       (anderGeldig ? `, mail gaat naar ${ander.veld} (${ander.adres})` : ''));
   } else if (!voorkeur.adres && voorkeurGmail && anderGeldig) {
-    logger.warn(`${naam}: voorkeur voor GMAIL maar GMAIL is leeg, mail gaat naar EMAIL (${ander.adres})`);
+    logger.warn(`${naam}: voorkeur voor GMAIL maar GMAIL is leeg of heeft geen licentie, mail gaat naar EMAIL (${ander.adres})`);
   }
   if (ander.adres && !anderGeldig) {
     logger.warn(`${naam}: ongeldig e-mailadres in ${ander.veld} (${ander.adres})`);
