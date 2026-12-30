@@ -58,7 +58,7 @@ die opzet staat in de handleiding: [ontwikkelomgeving (3)](https://geldersezweef
    ```bash
    npm run start:dev
    ```
-7. **Controleer.** In de log staat `Ingelogd bij Helios` (met `LOGGER_LEVEL=verbose`), en
+7. **Controleer.** In het logbestand staat `Ingelogd bij Helios` (met `LOGGER_FILE_DIR` en `LOGGER_FILE_LEVEL=verbose`), en
    [http://localhost:3012/Health](http://localhost:3012/Health) geeft HTTP 200. Lukt het inloggen niet, dan is dat 503 en staat de
    reden in de log van Helios.js.
 
@@ -364,6 +364,7 @@ Optional environment variables:
   `ddwv@gezc.org`); it must be a "send mail as" address of `GOOGLE_ADMIN_EMAIL`
 - `DDWV_ERROR_EMAIL` recipient for error mails: failed Helios.js calls, transactions of the day already booked, missing DDWV tariff, mails that could not be sent, no roster (default: `ict@gezc.org`)
 - `LOGGER_LEVEL` (default: `info`), `LOGGER_SERVER_URL` and `LOGGER_API_KEY` (Seq), `INSTANCE` (default: `Local`)
+- `LOGGER_FILE_DIR` (optional): directory for the log file `helios_ddwv.log` (at most 2 files of 10 MB), created if needed; `LOGGER_FILE_LEVEL` (default: `LOGGER_LEVEL`). `verbose` and `debug` only go to this file, never to the console or Seq
 - `MQTT_BROKER_URL`, `MQTT_USERNAME`, `MQTT_PASSWORD` MQTT broker, only for the heartbeat (no value: no heartbeat)
 - `PORT` port of `GET /Health` and the objection page (default: `3000`, `0` disables both)
 
