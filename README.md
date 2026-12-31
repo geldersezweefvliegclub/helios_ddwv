@@ -229,10 +229,10 @@ warnings.
 
 ### DDWV transacties (`src/transacties/`)
 
-Every run (23:45, Tuesday to Saturday, April to October, `CRON_TRANSACTIES`) it works for **yesterday**: the
+Every run (daily at 23:45, all year, `CRON_TRANSACTIES`) it works for **yesterday**: the
 transactions of a flying day are made the day after, so the crew has a day to get the start list and registrations
-right. A flying day from Monday to Friday is booked the next evening, so 30 September is booked on 1 October; days
-that are not a DDWV day in the roster (e.g. 31 March, or a day in October) are skipped
+right. A flying day is booked the next evening; days that are not a
+DDWV day in the roster are skipped
 (`src/transacties/transacties-workflow.service.ts`):
 
 1. Logs into Helios.js (or reuses the session).
@@ -356,7 +356,7 @@ Optional environment variables:
 - `MAIL_LOG_DIR` folder for the unsent mails as HTML files (default: `./mail-log/`,
   created if missing); the log line contains a link to the file
 - `CRON_DDWV_BESLISSING` (default: `0 21 * * *`)
-- `CRON_TRANSACTIES` (default: `45 23 * 4-10 2-6`: 23:45, Tuesday to Saturday, April to October; books yesterday)
+- `CRON_TRANSACTIES` (default: `45 23 * * *`: every day 23:45, all year; books yesterday)
 - `CRON_FACTUREN` (default: `0 17 * * *`: every day 17:00)
 - `FACTUREN_VANAF` flying days before this date (`yyyy-MM-dd`) are never invoiced automatically (default: `2027-01-01`)
 - `CRON_TIMEZONE` (default: `Europe/Amsterdam`)

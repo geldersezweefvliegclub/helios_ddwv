@@ -3,10 +3,9 @@ import { Cronjob } from '../cron/cronjob';
 import { TransactiesWorkflowService } from './transacties-workflow.service';
 import { toYmd, yesterday } from '../common/date.util';
 
-// 23:45 de dag na de vliegdag (dinsdag t/m zaterdag), van april tot en met oktober: de crew heeft een dag extra om de
-// startlijst en de aanmeldingen te laten kloppen. 1 april boekt 31 maart en een oktoberdag na 1 oktober boekt een dag
-// in oktober: geen DDWV dag volgens het rooster, dan boekt de workflow niets
-export const CRON_TRANSACTIES_STANDAARD = '45 23 * 4-10 2-6';
+// 23:45 de dag na de vliegdag (iedere dag, het hele jaar): de crew heeft een dag extra om de startlijst
+// en de aanmeldingen te laten kloppen. Was het volgens het rooster geen DDWV dag, dan boekt de workflow niets
+export const CRON_TRANSACTIES_STANDAARD = '45 23 * * *';
 
 @Injectable()
 export class TransactiesScheduler {

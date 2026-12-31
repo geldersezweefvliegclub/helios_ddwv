@@ -21,8 +21,8 @@ test('de scheduler boekt de vliegdag van gisteren', async () => {
   assert.deepEqual(datums, [toYmd(yesterday())]);
 });
 
-test('standaard cron: iedere doordeweekse dag van april t/m september wordt de dag erna geboekt, ook 30 september', () => {
-  // alle runs van 2026: de dag die ze boeken
+test('standaard cron: iedere dag wordt de dag erna geboekt, het hele jaar, ook in het weekend', () => {
+  // alle runs van 2026: de dag die ze boeken (de laatste run, donderdag 31 december, boekt 30 december)
   const cron = new CronTime(CRON_TRANSACTIES_STANDAARD, 'Europe/Amsterdam');
   const geboekt = new Set<string>();
   let moment = cron.getNextDateFrom(new Date(2026, 0, 1));
@@ -32,12 +32,7 @@ test('standaard cron: iedere doordeweekse dag van april t/m september wordt de d
     moment = cron.getNextDateFrom(moment.toJSDate());
   }
 
-  for (let dag = new Date(2026, 3, 1); dag <= new Date(2026, 8, 30); dag.setDate(dag.getDate() + 1)) {
-    if (dag.getDay() >= 1 && dag.getDay() <= 5) {
-      assert.ok(geboekt.has(toYmd(dag)), `vliegdag ${toYmd(dag)} wordt niet geboekt`);
-    }
+  for (let dag = new Date(2026, 0, 1); dag <= new Date(2026, 11, 30); dag.setDate(dag.getDate() + 1)) {
+    assert.ok(geboekt.has(toYmd(dag)), `vliegdag ${toYmd(dag)} wordt niet geboekt`);
   }
-  assert.ok(geboekt.has('2026-09-30'), '30 september (woensdag) wordt op 1 oktober geboekt');
-  assert.ok(!geboekt.has('2026-03-30') && !geboekt.has('2026-11-02'), 'geen runs buiten april t/m oktober');
-  assert.ok(![...geboekt].some((datum) => [0, 6].includes(new Date(`${datum}T12:00:00`).getDay())), 'geen weekend dagen');
 });
